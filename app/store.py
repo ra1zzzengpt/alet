@@ -112,6 +112,9 @@ class Board(Sessions):
         self.db.executescript("""
             PRAGMA journal_mode=WAL;
             PRAGMA foreign_keys=ON;
+            CREATE TABLE IF NOT EXISTS context_samples(
+                sid INTEGER NOT NULL, agent TEXT NOT NULL, step INTEGER, source TEXT, model TEXT,
+                used INTEGER, capacity INTEGER, estimate INTEGER, updated REAL, PRIMARY KEY(sid,agent));
             CREATE TABLE IF NOT EXISTS jobs(
                 id INTEGER PRIMARY KEY, title TEXT NOT NULL, state TEXT NOT NULL,
                 lead TEXT NOT NULL, created REAL NOT NULL);

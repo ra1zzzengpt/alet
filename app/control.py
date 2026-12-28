@@ -9,6 +9,7 @@ COMMANDS = {
     "add": "добавить агента",
     "clone": "создать копии агента",
     "model": "сменить модель",
+    "context": "лимит индикатора контекста",
     "login": "войти через родной CLI",
     "remove": "убрать агента",
     "team": "показать команду",
@@ -45,6 +46,7 @@ HELP = """alet   /   Agent tool from Let
   /add opencode ID dev    выбрать источник, ID модели и своё имя
   /clone deepseek 2       добавить 2 копии агента с той же моделью и ролью
   /model [агент]          выбрать другую модель · default сбрасывает выбор
+  /context имя N          индикатор: размер окна в токенах или auto
   /role имя текст         назначить роль для распределения задач
   /remove имя   /clear    убрать одного агента / всех, не удаляя переписку
   /save web   /load web   сохранить или заменить состав · /presets — список
@@ -131,7 +133,20 @@ def command(board, cmd, arg=""):
             if cmd == "note"
             else "Принято"
         )
-    if cmd in ("on", "off", "lead", "role", "remove", "clear", "save", "load", "add", "model", "clone"):
+    if cmd in (
+        "context",
+        "on",
+        "off",
+        "lead",
+        "role",
+        "remove",
+        "clear",
+        "save",
+        "load",
+        "add",
+        "model",
+        "clone",
+    ):
         return board.edit_team(cmd, arg)
     if cmd == "sources":
         return "\n".join(

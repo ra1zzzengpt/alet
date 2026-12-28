@@ -10,6 +10,7 @@ from app.store import Board
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(
+        prog="alet",
         description="alet · терминал команды агентов",
         epilog='Без команды открывается консоль. Примеры: alet team · alet send "задача" · alet help',
     )

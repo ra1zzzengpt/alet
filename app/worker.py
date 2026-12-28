@@ -7,6 +7,7 @@ import signal
 import time
 
 from .adapters import Output
+from .context import Meter
 from .plan import conflict, parse_plan, prompt
 from .store import PHASES, ROOT, clip, config
 
@@ -35,6 +36,7 @@ async def execute(board, step):
     # Keep argv below Linux's single-argument limit even with large UTF-8 reports.
     if len(text.encode()) > 120000:
         text = text[:10000] + "\n…\n" + text[-19000:]
+    output.meter = Meter(board, step, spec, text)
     cmd = [s.replace("{prompt}", text) for s in spec["cmd"]]
     via_stdin = not any("{prompt}" in s for s in spec["cmd"])
     env = os.environ.copy()

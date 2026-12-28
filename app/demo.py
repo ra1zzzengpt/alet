@@ -13,6 +13,11 @@ def emit(**fields):
 sys.stdin.read()
 phase = os.environ["ALET_PHASE"]
 name = os.environ["ALET_AGENT"]
+emit(
+    type="model_call",
+    last_context_tokens={"freehand": 21600, "deepseek": 38250, "agy": 61800}[name],
+    context_window=100000,
+)
 time.sleep(0.55)
 if phase == "plan":
     text = json.dumps(

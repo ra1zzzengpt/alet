@@ -9,6 +9,7 @@ from prompt_toolkit.filters import Condition
 from prompt_toolkit.layout import Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 
+from .clicks import button
 from .control import COMMANDS
 from .profiles import catalog, login, login_args
 from .store import clip
@@ -17,6 +18,7 @@ from .store import clip
 class Menus:
     def setup_menus(self):
         self.menu = None
+        self.draft = None
         self.selected = 0
         self.dismissed = False
         self.editor.buffer.on_text_changed += self.changed
@@ -39,6 +41,71 @@ class Menus:
                 self.editor.buffer.validate_and_handle()
             else:
                 self.fill(choices[self.selected % len(choices)][0] + " ")
+
+    def cancel_menu(self):
+        self.menu = None
+        if self.draft is not None:
+            self.fill(self.draft)
+            self.draft = None
+        elif self.options():
+            self.dismissed = True
+        else:
+            self.fill("")
+
+    def begin_click(self):
+        if self.draft is None:
+            self.draft = self.editor.text if not self.menu and not self.options() else ""
+        self.fill("")
+        self.menu = None
+
+    def restore_draft(self):
+        if self.draft is not None and not self.menu:
+            self.fill(self.draft)
+            self.draft = None
+
+    def pick(self, index):
+        self.selected = index
+        self.editor.buffer.validate_and_handle()
+        self.restore_draft()
+
+    def click_command(self, cmd, arg=""):
+        self.begin_click()
+        self.fill("/" + cmd + (" " + arg if arg else ""))
+        self.editor.buffer.validate_and_handle()
+        self.restore_draft()
+
+    def agent_menu(self, name):
+        self.begin_click()
+        spec = self.b.agents.get(name)
+        if not spec:
+            return self.cancel_menu()
+        status = self.b.roster()[name]
+        items = [
+            ("direct", "Написать лично"),
+            ("model", "Сменить модель"),
+            ("context", "Размер окна контекста"),
+            ("role", "Изменить роль"),
+            ("clone", "Добавить копию"),
+            ("lead", "Сделать ведущим"),
+            ("on", "Включить") if status == "выкл" else ("off", "Отключить"),
+            ("remove", "Убрать из команды"),
+        ]
+        self.show(
+            "agent_actions",
+            f"@{name} · {clip(spec.get('model') or spec['source'], 32)}",
+            items,
+            agent=name,
+        )
+
+    def job_menu(self, num):
+        self.begin_click()
+        state = self.b.job(num)["state"]
+        items = [("log", "Открыть чат задачи"), ("show", "Этапы и результаты")]
+        if state in ("running", "queued", "failed"):
+            items += [("note", "Уточнить"), ("cancel", "Отменить…")]
+        if state == "failed":
+            items.append(("retry", "Повторить…"))
+        self.show("job_actions", f"Задание #{num}", items, job=num)
 
     def fill(self, text):
         buf = self.editor.buffer
@@ -101,20 +168,29 @@ class Menus:
         if self.menu and self.menu.get("loading"):
             title += "  ·  загружаю модели…"
         count = f"{idx + 1}/{len(opts)}" if opts else "—"
-        rows = [("class:cyan", f"  {title}   "), ("class:dim", f"{count}   ↑↓  Enter  Esc")]
+        rows = [
+            button("amber", "  ×  ", self.cancel_menu),
+            ("class:cyan", f"{title}   "),
+            ("class:dim", f"{count}   ↑↓  Enter  Esc"),
+        ]
         if not opts:
             rows.append(("class:amber", "\n    Нет совпадений"))
         col = min(max(15, max((len(k) + 2 for k, _ in opts[start : start + n]), default=0)), 56)
         for i, (k, v) in enumerate(opts[start : start + n], start):
             chosen = i == idx
+            pick = lambda i=i: self.pick(i)
+            width = self.app.output.get_size().columns
+            label = ("  › " if chosen else "    ") + f"{clip(k, col - 1):<{col}}"
             rows.extend(
                 [
                     ("", "\n"),
-                    (
-                        "class:chosen" if chosen else "class:title",
-                        ("  › " if chosen else "    ") + f"{clip(k, col - 1):<{col}}",
+                    button("chosen" if chosen else "title", label, pick, self.select),
+                    button(
+                        "chosen" if chosen else "dim",
+                        (" " + v).ljust(max(1, width - len(label))),
+                        pick,
+                        self.select,
                     ),
-                    ("class:chosen" if chosen else "class:dim", " " + v + "  "),
                 ]
             )
         return rows
@@ -210,14 +286,32 @@ class Menus:
                 choices,
             )
             return True
-        if cmd in ("model", "remove", "lead", "off", "on", "role", "clone") and not arg:
+        if cmd in ("context", "model", "remove", "lead", "off", "on", "role", "clone") and not arg:
             agents = self.b.agents
             if not agents:
                 raise ValueError("Команда пуста · /add")
             self.show(cmd, COMMANDS[cmd], [(k, v["model"] or v["source"]) for k, v in agents.items()])
             return True
+        if cmd == "context" and len(arg.split()) == 1:
+            self.show(
+                "window",
+                "Лимит индикатора · токены",
+                [
+                    ("auto", "Данные CLI и каталога"),
+                    ("manual", "Ввести число…"),
+                    *[(str(n), "токенов") for n in (32768, 65536, 128000, 200000, 272000, 1000000)],
+                ],
+                agent=arg,
+            )
+            return True
         if cmd == "login":
-            self.start_login(arg)
+            args = login_args(self.b, arg)
+            self.show(
+                "confirm_login",
+                "Открыть вход?",
+                [("back", "Отмена"), ("continue", " ".join(args))],
+                source=arg,
+            )
             return True
         if cmd in ("add", "model", "models") and len(arg.split()) == 1:
             name = arg.removeprefix("@")
@@ -238,13 +332,40 @@ class Menus:
             menu = self.menu
             self.menu = None
             cmd, arg = menu["kind"], choice
-            if cmd == "pick_model":
+            if cmd == "confirm_login":
+                if choice == "continue":
+                    self.start_login(menu["source"])
+                return "dismiss", ""
+            if cmd == "window":
+                if choice == "manual":
+                    self.fill("/context " + menu["agent"] + " ")
+                    self.draft = None
+                    return None
+                return "context", f"{menu['agent']} {choice}"
+            if cmd == "agent_actions":
+                cmd, arg = choice, menu["agent"]
+                if choice in ("direct", "role"):
+                    prefix = ("@" if choice == "direct" else "/role ") + arg + " "
+                    self.fill(prefix + (self.draft or ""))
+                    self.draft = None
+                    return None
+            elif cmd == "job_actions":
+                cmd, arg = choice, str(menu["job"])
+                if choice in ("note", "cancel", "retry"):
+                    self.fill(
+                        "/" + choice + " " + arg + " " + ((self.draft or "") if choice == "note" else "")
+                    )
+                    self.draft = None
+                    return None
+            elif cmd == "pick_model":
                 if menu.get("browse"):
+                    self.draft = None
                     self.fill(f"/add {menu['source']} {choice}")
                     return None
                 cmd = "model" if menu["agent"] else "add"
                 arg = f"{menu['agent'] or menu['source']} {choice}"
             elif cmd == "role":
+                self.draft = None
                 self.fill("/role " + arg + " ")
                 return None
         elif choices:

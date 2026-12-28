@@ -14,32 +14,32 @@ from prompt_toolkit.styles import Style
 from prompt_toolkit.utils import get_cwidth
 from prompt_toolkit.widgets import TextArea
 
-from .control import HELP, command, job_lines, number, stamp, team_lines
+from .clicks import Row, button, clicked
+from .control import command, job_lines, number
 from .menus import Menus
-from .store import PHASES, STATES, clean, clip
+from .panels import Panels, part
+from .store import clip
 
 STYLE = Style.from_dict(
     {
-        "": "bg:#10151e #dbe5f4",
-        "bar": "bg:#1b2636 #cdd9ed",
-        "brand": "bg:#68e0c3 #102526 bold",
-        "dim": "#8194ae",
-        "user": "#98baff bold",
-        "cyan": "#68e0c3 bold",
-        "amber": "#ffc472",
-        "red": "#ff8895 bold",
-        "input": "bg:#182331 #f0f5ff",
-        "side": "bg:#141d2a",
-        "split": "#2d4056",
-        "title": "#acc3ec bold",
-        "chosen": "bg:#385471 #ffffff bold",
-        "footer": "bg:#182331 #99adc7",
+        "": "bg:#101117 #e4e6f4",
+        "bar": "bg:#191c27 #d5daeb",
+        "brand": "bg:#b9c9ff #13203e bold",
+        "dim": "#929bb5",
+        "user": "#b8caff bold",
+        "cyan": "#7edccc bold",
+        "amber": "#f6c982",
+        "red": "#ff9199 bold",
+        "input": "bg:#191c27 #f1f3fc",
+        "side": "bg:#151822",
+        "split": "#434e68",
+        "title": "#dce4ff bold",
+        "chosen": "bg:#374263 #ffffff bold",
+        "tab": "bg:#28334e #c7d7ff bold",
+        "code": "#a6d9fc",
+        "footer": "bg:#151822 #a7b3cd",
     }
 )
-
-
-def part(style, value):
-    return ("class:" + style if style else "", value)
 
 
 @lru_cache(maxsize=256)
@@ -73,21 +73,26 @@ class Panel(UIControl):
     def __init__(self, render, move):
         self.render = render
         self.move = move
+        self.rows = []
 
     def mouse_handler(self, mouse_event):
         if mouse_event.event_type == MouseEventType.SCROLL_UP:
             self.move(-3)
         elif mouse_event.event_type == MouseEventType.SCROLL_DOWN:
             self.move(3)
+        elif clicked(mouse_event) and 0 <= mouse_event.position.y < len(self.rows):
+            action = getattr(self.rows[mouse_event.position.y], "action", None)
+            if action:
+                action()
         else:
             return NotImplemented
 
     def create_content(self, width, height):
-        rows = self.render(width, height) or [[]]
+        rows = self.rows = self.render(width, height) or [[]]
         return UIContent(get_line=lambda i: rows[i], line_count=len(rows), show_cursor=False)
 
 
-class Console(Menus):
+class Console(Panels, Menus):
     def __init__(self, board):
         self.b = board
         self.page, self.job, self.scroll = "log", None, 0
@@ -106,7 +111,8 @@ class Console(Menus):
             prompt=[part("cyan", "  ❯ ")],
             accept_handler=self.submit,
         )
-        self.level = 0
+        self.editor.buffer.on_text_changed += self._clear_notice
+        self.level = self.side_scroll = 0
         self.setup_keys()
         self.setup_menus()
         wide = Condition(lambda: self.app.output.get_size().columns >= 96)
@@ -114,7 +120,7 @@ class Console(Menus):
             VSplit(
                 [
                     Window(width=1, char="│", style="class:split"),
-                    Window(Panel(self.sidebar, self.move), width=29, style="class:side"),
+                    Window(Panel(self.sidebar, self.move_side), width=35, style="class:side"),
                 ]
             ),
             filter=wide,
@@ -126,7 +132,19 @@ class Console(Menus):
                 VSplit([Window(Panel(self.content, self.move)), side]),
                 Window(FormattedTextControl(self.status), height=1),
                 self.suggestions,
-                self.editor,
+                Window(height=1, char="─", style="class:split"),
+                VSplit(
+                    [
+                        self.editor,
+                        Window(
+                            FormattedTextControl(self.send_button),
+                            width=16,
+                            height=1,
+                            style="class:input",
+                        ),
+                    ]
+                ),
+                Window(height=1, char="─", style="class:split"),
                 Window(FormattedTextControl(self.footer), height=1, style="class:footer"),
             ]
         )
@@ -139,78 +157,39 @@ class Console(Menus):
             mouse_support=Condition(lambda: self.mouse),
         )
 
-    def header(self):
-        mode = "ДЕМО" if self.b.demo else "alet"
-        state = "Ⅱ пауза" if self.b.paused else "● очередь открыта"
-        active = self.b.one(
-            "SELECT count(*) FROM steps WHERE state='running' AND job IN (SELECT id FROM my_jobs)"
-        )[0]
-        queued = self.b.one("SELECT count(*) FROM my_jobs WHERE state='queued'")[0]
+    def _clear_notice(self, _):
+        if self.editor.text:
+            self.notice = ""
+
+    def send_button(self):
         return [
-            part("brand", f"  {mode}  "),
-            part("title", "  " + clean(self.b.project.name)),
-            part("dim", "  /  "),
-            part("cyan", f"№{self.b.sid}  ·  " + ("◆ " + self.b.lead if self.b.lead else "нет агентов")),
-            part("amber" if self.b.paused else "dim", "    " + state),
-            part("", f"   в работе {active}   ждут {queued}"),
+            button(
+                "cyan",
+                "  ↵ Выбрать  " if self.menu else "  ↵ Отправить  ",
+                self.editor.buffer.validate_and_handle,
+            )
         ]
 
-    def tabs(self):
-        items = [
-            ("log", "F2  Лента"),
-            ("jobs", "F3  Задания"),
-            ("team", "F4  Команда"),
-            ("help", "F1  Справка"),
-        ]
-        label = "   #" + str(self.job) if self.job else ""
-        return [part("cyan" if k == self.page else "dim", "  " + v + "  ") for k, v in items] + [
-            part("amber", label)
-        ]
+    def move_side(self, lines):
+        self.side_scroll = max(0, self.side_scroll + lines)
 
-    def sidebar(self, width, height):
-        rows = [[], [part("title", "  УЧАСТНИКИ")], []]
-        busy = {
-            s["agent"]: s
-            for s in self.b.rows(
-                "SELECT * FROM steps WHERE state='running' AND job IN (SELECT id FROM my_jobs)"
-            )
-        }
-        agents = self.b.agents
-        if not agents:
-            rows.append([part("cyan", "  + /add  агент")])
-        for name, state in self.b.roster().items():
-            if state == "выкл":
-                continue
-            task = busy.get(name)
-            label = "◆ " if name == self.b.lead else "· "
-            rows.append(
-                [
-                    part("cyan" if task else "", f"  {label}{clip(name, 13):<14}"),
-                    part("amber" if task else "dim", PHASES[task["phase"]] if task else state),
-                ]
-            )
-            spec = agents[name]
-            rows.append(
-                [part("dim", "    " + clip(spec["model"] or spec["source"] + " · default", width - 5))]
-            )
-            if task:
-                elapsed = int(time.time() - task["started"])
-                rows.append([part("dim", f"    #{task['job']} · {elapsed // 60:02}:{elapsed % 60:02}")])
-        rows += [[], [part("title", "  ПОСЛЕДНИЕ ЗАДАНИЯ")], []]
-        jobs = self.b.rows(
-            "SELECT * FROM my_jobs ORDER BY state IN ('running','stopping') DESC, id DESC LIMIT 10"
-        )
-        for j in jobs:
-            state = j["state"]
-            color = {"failed": "red", "running": "amber", "done": "cyan"}.get(state, "dim")
-            rows += [
-                [part(color, f"  #{j['id']}  {STATES[state]}")],
-                [part("dim", "  " + clip(clean(j["title"]), width - 4))],
-                [],
-            ]
-        if not jobs:
-            rows.append([part("dim", "  Очередь пуста")])
-        return rows[:height]
+    def navigate(self, page):
+        if self.menu:
+            self.cancel_menu()
+        self.page_to(page)
+
+    def cycle(self):
+        self.level = (self.level + 1) % 3
+        self.page_to("log", self.job)
+
+    def toggle_mouse(self):
+        self.mouse = not self.mouse
+        self.notice = "Мышь включена" if self.mouse else "Мышь передана терминалу · F6 вернуть клики"
+        self.notice_end = time.monotonic() + 4
+
+    def palette(self):
+        self.begin_click()
+        self.fill("/")
 
     def content(self, width, height):
         self.height = height
@@ -220,70 +199,30 @@ class Console(Menus):
         def add(text, color="", margin="  "):
             rows.extend([[part(color, margin + line)] for line in wrap(text, w)])
 
-        if self.page != "log":
-            sources = {
-                "sources": lambda: command(self.b, "sources").splitlines(),
-                "presets": lambda: command(self.b, "presets").splitlines(),
-                "help": lambda: HELP.splitlines(),
-                "team": lambda: team_lines(self.b),
-                "jobs": lambda: job_lines(self.b, self.job),
-                "config": lambda: command(self.b, "config").splitlines(),
-            }
-            rows.append([])
-            for line in sources[self.page]():
-                for segment in line.splitlines():
-                    add(segment, "cyan" if segment.startswith(("#", "◆")) or segment.isupper() else "")
+        if self.page == "team":
+            rows = self.agent_rows(width, True)
+        elif self.page == "jobs":
+            for line in job_lines(self.b, self.job):
+                if line.startswith("#") and line.split()[0][1:].isdigit():
+                    num = int(line.split()[0][1:])
+                    rows.append(
+                        Row([part("user", "  " + clip(line, w))], lambda n=num: self.job_menu(n))
+                    )
+                else:
+                    add(line)
+        elif self.page != "log":
+            for line in command(self.b, self.page).splitlines():
+                add(line, "cyan" if line.isupper() else "")
         else:
             anchor_id = self.anchor[0] if self.anchor is not None else None
             events = self.b.event_window(self.job, anchor_id, height + abs(self.scroll) + 1, self.level)
             positions = []
             at = 0
             if not events:
-                rows += [[], []]
-                add("◆  alet   /   Agent tool from Let", "cyan")
-                add(f"{self.b.project}   ·   {self.b.session['title']}", "dim")
-                rows.append([])
-                if not self.b.members:
-                    add("/add       Подключить агента и выбрать модель", "user")
-                    add("/login     Войти через родной CLI, если нужно")
-                    add("/load      Загрузить сохранённую команду")
-                    add("/sessions  Вернуться к предыдущему разговору")
-                    rows.append([])
-                    add("Первый агент станет ведущим. Пароли и ключи в чат не вводи.", "dim")
-                else:
-                    add("Команда готова. Напиши задачу или обратись через @имя.", "title")
-                    for line in team_lines(self.b):
-                        add(line, "user")
-                    rows.append([])
-                    add(
-                        "Симуляция без обращений к моделям."
-                        if self.b.demo
-                        else "Действуют тарифы провайдеров. /save имя — сохранить состав.",
-                        "amber",
-                    )
+                rows = self.welcome(width)
             for e in events:
                 first = len(rows)
-                kind = e["kind"]
-                color = {
-                    "request": "user",
-                    "result": "cyan",
-                    "error": "red",
-                    "tool": "dim",
-                    "note": "amber",
-                    "start": "amber",
-                }.get(kind, "title")
-                tag = ("#" + str(e["job"]) + "  ") if e["job"] else ""
-                author = e["who"]
-                prefix = f"  {stamp(e['ts'])}  {tag}{author}  "
-                if kind in ("tool", "info", "start") and get_cwidth(prefix) < width - 12:
-                    rows.append(
-                        [part("dim", prefix), part(color, clip(e["body"], width - len(prefix) - 2))]
-                    )
-                else:
-                    rows += [[], [part("dim", "  " + stamp(e["ts"]) + "  " + tag), part(color, author)]]
-                    add(e["body"], color if kind in ("error", "request", "note") else "", "    ")
-                if self.level == 2 and e["detail"]:
-                    add("$ " + e["detail"], "amber", "    ")
+                rows.extend(self.event_rows(e, width, wrap))
                 size = len(rows) - first
                 positions.extend((e["id"], offset) for offset in range(size))
                 if e["id"] == anchor_id:
@@ -338,15 +277,9 @@ class Console(Menus):
             ),
         ]
 
-    def footer(self):
-        mode = ("Сводка", "Действия", "Команды")[self.level]
-        return [
-            part("cyan", f"  F5 {mode}  "),
-            part("", "  / подсказки   PgUp/Dn лента   F6 мышь   Ctrl+D выход"),
-        ]
-
     def page_to(self, page, job=None):
         self.page, self.job, self.scroll = page, job, 0
+        self.side_scroll = 0
         self.top = self.anchor = None
         self.notice = ""
 
@@ -364,6 +297,8 @@ class Console(Menus):
             if not resolved:
                 return True
             cmd, arg = resolved
+            if cmd == "dismiss":
+                return False
             if self.guided(cmd, arg):
                 return False
             if cmd in ("quit", "exit", "q"):
@@ -382,6 +317,8 @@ class Console(Menus):
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.notice = "Ошибка: " + str(exc)
             self.notice_end = time.monotonic() + 7
+            if self.draft is not None:
+                self.restore_draft()
             return True
         self.notice_end = time.monotonic() + 4
         return False
@@ -393,7 +330,7 @@ class Console(Menus):
             ("f3", "jobs"),
             ("f4", "team"),
         ]:
-            self.kb.add(key)(lambda e, p=page: self.page_to(p))
+            self.kb.add(key)(lambda e, p=page: self.navigate(p))
 
         for key, direction in (("pageup", -1), ("pagedown", 1)):
             self.kb.add(key)(lambda e, d=direction: self.move(d * max(1, self.height - 2)))
@@ -404,32 +341,19 @@ class Console(Menus):
 
         @self.kb.add("escape")
         def back(e):
-            if self.menu:
-                self.menu = None
-                self.fill("")
+            if self.menu or self.draft is not None:
+                self.cancel_menu()
             elif self.options():
                 self.dismissed = True
             else:
                 self.page_to("log")
 
-        @self.kb.add("f5")
-        def cycle(e):
-            self.level = (self.level + 1) % 3
-            self.page_to("log", self.job)
-
-        @self.kb.add("f6")
-        def toggle_mouse(e):
-            self.mouse = not self.mouse
-            self.notice = (
-                "Прокрутка мышью включена"
-                if self.mouse
-                else "Мышь передана терминалу · F6 вернуть прокрутку"
-            )
-            self.notice_end = time.monotonic() + 4
+        self.kb.add("f5")(lambda e: self.cycle())
+        self.kb.add("f6")(lambda e: self.toggle_mouse())
 
         @self.kb.add("c-c")
         def clear(e):
-            self.menu = None
+            self.menu = self.draft = None
             self.editor.buffer.reset()
             self.notice = ""
 

@@ -111,6 +111,9 @@ class Sessions:
             raise ValueError(f"{name}: {state} · /team, /add или /on")
 
     def save_members(self, members, lead):
+        for name, old in self.members.items():
+            if any(old.get(key) != members.get(name, {}).get(key) for key in ("model", "source")):
+                self.db.execute("DELETE FROM context_samples WHERE sid=? AND agent=?", (self.sid, name))
         self.db.execute(
             "UPDATE sessions SET members=?, lead=? WHERE id=?",
             (json.dumps(members, ensure_ascii=False), lead, self.sid),
@@ -131,6 +134,17 @@ class Sessions:
                     "INSERT OR REPLACE INTO presets VALUES(?,?,?)", (arg, row["members"], lead)
                 )
                 return "Состав сохранён · /load " + arg
+            if cmd == "context":
+                if len(args) != 2 or first not in members:
+                    raise ValueError("Формат: /context имя число или auto")
+                if args[1] == "auto":
+                    members[first].pop("window", None)
+                elif args[1].isdecimal() and 1 <= int(args[1]) <= 1_000_000_000:
+                    members[first]["window"] = int(args[1])
+                else:
+                    raise ValueError("Укажи размер окна в токенах, например 128000, или auto")
+                self.save_members(members, lead)
+                return f"@{first} · лимит индикатора: {args[1]}"
             if self.one("SELECT 1 FROM my_jobs WHERE state IN ('running','queued','stopping')"):
                 raise ValueError("Идёт задание · дождись окончания или создай /new")
             if cmd == "load":
@@ -186,6 +200,7 @@ class Sessions:
                     if len(args) != 2:
                         raise ValueError("Формат: /model имя ID или default")
                     members[first]["model"] = model_id(args[1])
+                    members[first].pop("window", None)
                     msg = f"@{first} · модель {args[1]}"
                 elif cmd == "role":
                     role = arg.partition(" ")[2].strip()

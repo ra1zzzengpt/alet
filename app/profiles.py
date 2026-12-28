@@ -32,6 +32,8 @@ def materialize(templates, members):
             }
             continue
         spec = templates[source].copy()
+        if saved.get("window"):
+            spec["manual_window"] = saved["window"]
         spec.update(
             source=source,
             enabled_session=saved.get("enabled_session", True),

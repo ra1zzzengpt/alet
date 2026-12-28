@@ -7,7 +7,8 @@ from .store import clean, clip
 
 
 class Output:
-    def __init__(self, fmt, notify, record=None):
+    def __init__(self, fmt, notify, record=None, meter=None):
+        self.meter = meter
         self.record = record
         self.partial = ""
         self.fmt = fmt
@@ -96,6 +97,11 @@ class Output:
             return
         if not isinstance(data, dict):
             return
+        if self.meter is not None:
+            try:
+                self.meter.event(data)
+            except (ValueError, TypeError, AttributeError, OSError, RuntimeError):
+                pass  # Optional telemetry must not break CLI result decoding.
         typ = data.get("type")
         if self.fmt == "agy" and data.get("event"):
             self.agy_event(data)
