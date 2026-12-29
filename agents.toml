@@ -1,20 +1,20 @@
-# alet · каталог адаптеров. В новой сессии никто не подключён.
+# alet · adapter catalog. New sessions start with an empty team.
 project = "."
-lead = "freehand" # для импорта старых проектов
+lead = "freehand" # for importing older projects
 parallel = 5
 timeout = 1800
 max_steps = 8
 
 [agents.freehand]
 title = "Freehand · ChatGPT"
-role = "Архитектура, код и интеграция"
+role = "Architecture, implementation and integration"
 cmd = ["freehand", "--json", "-p", "-"]
 format = "freehand"
 login = ["freehand", "login", "chatgpt"]
 
 [agents.codex]
 title = "Codex · ChatGPT"
-role = "Код и проверка"
+role = "Implementation and testing"
 cmd = ["codex", "exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "--json", "-"]
 format = "codex"
 login = ["codex", "login"]
@@ -22,14 +22,14 @@ enabled = false
 
 [agents.agy]
 title = "Antigravity · Google"
-role = "Интерфейс, код и ревью"
+role = "UI, implementation and review"
 cmd = ["agy", "--no-server", "--disable-slash-commands", "--output-format", "stream-json", "-p", "{prompt}"]
 format = "agy"
 login = ["agy", "login"]
 
 [agents.claude]
 title = "Claude Code · Anthropic"
-role = "Анализ, код и ревью"
+role = "Analysis, implementation and review"
 cmd = ["claude", "-p", "--verbose", "--output-format", "stream-json", "{prompt}"]
 format = "stream"
 login = ["claude", "auth", "login"]
@@ -37,8 +37,8 @@ models = ["sonnet", "opus", "haiku"]
 enabled = false
 
 [agents.opencode]
-title = "OpenCode · все провайдеры"
-role = "Реализация и тесты"
+title = "OpenCode · all providers"
+role = "Implementation and tests"
 cmd = ["opencode", "run", "--standalone", "--format", "json", "{prompt}"]
 format = "opencode"
 login = ["opencode", "auth", "login"]
@@ -46,7 +46,7 @@ enabled = false
 
 [agents.deepseek]
 title = "DeepSeek · OpenCode Free"
-role = "Реализация и тесты"
+role = "Implementation and tests"
 cmd = ["opencode", "run", "--standalone", "--format", "json", "{prompt}"]
 format = "opencode"
 login = ["opencode", "auth", "login"]
@@ -54,7 +54,7 @@ model = "opencode/deepseek-v4.1-flash-free"
 
 [agents.deepseek-api]
 title = "DeepSeek API · Freehand"
-role = "Код и анализ"
+role = "Implementation and analysis"
 cmd = ["freehand", "--provider", "openai-chat", "--api-base", "https://api.deepseek.com/v1", "--api-key-env", "DEEPSEEK_API_KEY", "--json", "-p", "-"]
 format = "freehand"
 login = ["freehand", "login", "deepseek"]
@@ -63,13 +63,13 @@ models = ["deepseek-v4-flash", "deepseek-v4-pro", "deepseek-v4.1-flash", "deepse
 enabled = false
 
 [agents.ollama]
-title = "Ollama · локально через OpenCode"
-role = "Локальный помощник"
+title = "Ollama · local via OpenCode"
+role = "Local assistant"
 cmd = ["opencode", "run", "--standalone", "--format", "json", "{prompt}"]
 format = "opencode"
 model = "ollama/qwen3:8b"
 enabled = false
 
-# Резервные лимиты по точным идентификаторам; измерения CLI имеют приоритет.
+# Fallback limits by exact model ID. CLI measurements take precedence.
 [context_windows]
 "opencode/deepseek-v4.1-flash-free" = 200000

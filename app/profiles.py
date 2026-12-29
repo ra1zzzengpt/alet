@@ -15,7 +15,7 @@ def model_id(value):
     if value in ("default", "-", ""):
         return ""
     if not MODEL.fullmatch(value) or value.startswith(("sk-", "ghp-")):
-        raise ValueError("Нужен ID модели, не ключ. Для входа: /login")
+        raise ValueError("Use a model ID, not an API key. Sign in with /login")
     return value
 
 
@@ -28,7 +28,7 @@ def materialize(templates, members):
                 **saved,
                 "cmd": [""],
                 "model": saved.get("model", ""),
-                "role": "Профиль удалён",
+                "role": "Profile removed",
             }
             continue
         spec = templates[source].copy()
@@ -48,7 +48,7 @@ def materialize(templates, members):
             elif fmt in ("stream", "freehand", "agy"):
                 args[1:1] = ["--model", model]
             else:
-                raise ValueError("Этот CLI не поддерживает выбор модели")
+                raise ValueError("This CLI does not support model selection")
         result[name] = {**spec, "model": model, "cmd": args}
     return result
 
@@ -103,7 +103,7 @@ def login_args(board, source):
     spec = board.cfg["agents"].get(source)
     args = spec and spec.get("login")
     if not args or not isinstance(args, list) or not shutil.which(args[0]):
-        raise ValueError("Нет команды входа. Выбери источник через /login")
+        raise ValueError("No sign-in command available. Select a provider with /login")
     return args
 
 
@@ -112,4 +112,4 @@ def login(board, source):
     env = os.environ.copy()
     env.pop("FREEHAND_SESSION", None)
     code = subprocess.call(args, cwd=board.project, env=env)
-    return f"{source} · CLI завершил вход с кодом {code}"
+    return f"{source} · Sign-in command exited with code {code}"

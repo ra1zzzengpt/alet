@@ -81,14 +81,14 @@ class Menus:
             return self.cancel_menu()
         status = self.b.roster()[name]
         items = [
-            ("direct", "Написать лично"),
-            ("model", "Сменить модель"),
-            ("context", "Размер окна контекста"),
-            ("role", "Изменить роль"),
-            ("clone", "Добавить копию"),
-            ("lead", "Сделать ведущим"),
-            ("on", "Включить") if status == "выкл" else ("off", "Отключить"),
-            ("remove", "Убрать из команды"),
+            ("direct", "Send a direct message"),
+            ("model", "Change model"),
+            ("context", "Set context display limit"),
+            ("role", "Edit role"),
+            ("clone", "Clone agent"),
+            ("lead", "Make team lead"),
+            ("on", "Enable") if status == "off" else ("off", "Disable"),
+            ("remove", "Remove from team"),
         ]
         self.show(
             "agent_actions",
@@ -100,12 +100,12 @@ class Menus:
     def job_menu(self, num):
         self.begin_click()
         state = self.b.job(num)["state"]
-        items = [("log", "Открыть чат задачи"), ("show", "Этапы и результаты")]
+        items = [("log", "View conversation"), ("show", "Steps and results")]
         if state in ("running", "queued", "failed"):
-            items += [("note", "Уточнить"), ("cancel", "Отменить…")]
+            items += [("note", "Add a note"), ("cancel", "Cancel job…")]
         if state == "failed":
-            items.append(("retry", "Повторить…"))
-        self.show("job_actions", f"Задание #{num}", items, job=num)
+            items.append(("retry", "Retry…"))
+        self.show("job_actions", f"Job #{num}", items, job=num)
 
     def fill(self, text):
         buf = self.editor.buffer
@@ -130,7 +130,7 @@ class Menus:
                 key=lambda item: (item[0].lower() != text, not item[0].lower().startswith(text))
             )
             if self.menu["kind"] == "pick_model" and not any(k.lower() == text for k, _ in matches):
-                matches.append((self.editor.text.strip(), "Ввести точный ID вручную"))
+                matches.append((self.editor.text.strip(), "Use this exact ID"))
             return matches
         if self.dismissed or " " in text:
             return []
@@ -161,12 +161,12 @@ class Menus:
         title = (
             self.menu["title"]
             if self.menu
-            else "Команды"
+            else "Commands"
             if self.editor.text.startswith("/")
-            else "Направить агенту"
+            else "Message an agent"
         )
         if self.menu and self.menu.get("loading"):
-            title += "  ·  загружаю модели…"
+            title += "  ·  loading models…"
         count = f"{idx + 1}/{len(opts)}" if opts else "—"
         rows = [
             button("amber", "  ×  ", self.cancel_menu),
@@ -174,7 +174,7 @@ class Menus:
             ("class:dim", f"{count}   ↑↓  Enter  Esc"),
         ]
         if not opts:
-            rows.append(("class:amber", "\n    Нет совпадений"))
+            rows.append(("class:amber", "\n    No matches"))
         col = min(max(15, max((len(k) + 2 for k, _ in opts[start : start + n]), default=0)), 56)
         for i, (k, v) in enumerate(opts[start : start + n], start):
             chosen = i == idx
@@ -202,8 +202,8 @@ class Menus:
 
     def choose_model(self, source, agent=None, browse=False):
         spec = self.b.cfg["agents"][source]
-        title = f"{agent or source} · модель"
-        default = spec.get("model") or "настройка CLI"
+        title = f"{agent or source} · model"
+        default = spec.get("model") or "CLI default"
         self.show(
             "pick_model",
             title,
@@ -221,7 +221,7 @@ class Menus:
                 menu["choices"].extend((v, "") for v in values if v != "default")
                 menu["loading"] = False
                 if not values:
-                    menu["title"] += " · можно ввести ID"
+                    menu["title"] += " · type a model ID"
                 self.app.invalidate()
 
         self.app.create_background_task(fetch())
@@ -244,44 +244,44 @@ class Menus:
         if cmd in ("sessions", "switch", "load") and not arg:
             if cmd == "load":
                 choices = [
-                    (r["name"], "ведущий · " + r["lead"])
+                    (r["name"], "lead · " + r["lead"])
                     for r in self.b.rows("SELECT * FROM presets ORDER BY name")
                 ]
                 if not choices:
-                    raise ValueError("Сначала сохрани состав: /save имя")
-                self.show("load", "Заменить состав", choices)
+                    raise ValueError("Save a team first: /save name")
+                self.show("load", "Load a team preset", choices)
             else:
                 rows = self.b.rows("""SELECT s.*, (SELECT count(*) FROM jobs j WHERE j.sid=s.id) AS total,
                       (SELECT title FROM jobs j WHERE j.sid=s.id ORDER BY id LIMIT 1) AS topic
                       FROM sessions s ORDER BY id DESC""")
                 self.show(
                     "switch",
-                    "Открыть сессию",
+                    "Open session",
                     [
                         (
                             str(r["id"]),
-                            f"{'◆ ' if self.b.sid == r['id'] else ''}{r['title']}  ·  {r['total']} задач  {clip(r['topic'] or '', 55)}",
+                            f"{'◆ ' if self.b.sid == r['id'] else ''}{r['title']}  ·  {r['total']} jobs  {clip(r['topic'] or '', 55)}",
                         )
                         for r in rows
                     ],
                 )
             return True
         if self.b.demo and cmd in ("login", "add", "model", "models"):
-            raise ValueError("В демо фиксированная команда · запусти alet без --demo")
+            raise ValueError("Demo mode uses a fixed team · run alet without --demo")
         if cmd in ("login", "add", "models") and not arg:
             choices = [
-                (k, v.get("title", k) + ("" if shutil.which(v["cmd"][0]) else "  · нет CLI"))
+                (k, v.get("title", k) + ("" if shutil.which(v["cmd"][0]) else "  · missing CLI"))
                 for k, v in self.b.cfg["agents"].items()
                 if cmd != "login" or v.get("login")
             ]
             if not choices:
-                raise ValueError("В демо нет авторизации")
+                raise ValueError("Sign-in is unavailable in demo mode")
             self.show(
                 cmd,
                 {
-                    "login": "Войти через CLI",
-                    "add": "Добавить · источник",
-                    "models": "Модели · источник",
+                    "login": "Sign in via CLI",
+                    "add": "Add agent · choose a CLI",
+                    "models": "Models · choose a CLI",
                 }[cmd],
                 choices,
             )
@@ -289,17 +289,17 @@ class Menus:
         if cmd in ("context", "model", "remove", "lead", "off", "on", "role", "clone") and not arg:
             agents = self.b.agents
             if not agents:
-                raise ValueError("Команда пуста · /add")
+                raise ValueError("Your team is empty · /add")
             self.show(cmd, COMMANDS[cmd], [(k, v["model"] or v["source"]) for k, v in agents.items()])
             return True
         if cmd == "context" and len(arg.split()) == 1:
             self.show(
                 "window",
-                "Лимит индикатора · токены",
+                "Display limit · tokens",
                 [
-                    ("auto", "Данные CLI и каталога"),
-                    ("manual", "Ввести число…"),
-                    *[(str(n), "токенов") for n in (32768, 65536, 128000, 200000, 272000, 1000000)],
+                    ("auto", "Use CLI and catalog data"),
+                    ("manual", "Enter a number…"),
+                    *[(str(n), "tokens") for n in (32768, 65536, 128000, 200000, 272000, 1000000)],
                 ],
                 agent=arg,
             )
@@ -308,8 +308,8 @@ class Menus:
             args = login_args(self.b, arg)
             self.show(
                 "confirm_login",
-                "Открыть вход?",
-                [("back", "Отмена"), ("continue", " ".join(args))],
+                "Start sign-in?",
+                [("back", "Cancel"), ("continue", " ".join(args))],
                 source=arg,
             )
             return True
@@ -317,7 +317,7 @@ class Menus:
             name = arg.removeprefix("@")
             source = self.b.members.get(name, {}).get("source") if cmd == "model" else name
             if source not in self.b.cfg["agents"]:
-                raise ValueError("Нет такого подключения или агента")
+                raise ValueError("Unknown provider or agent")
             self.choose_model(source, name if cmd == "model" else None, browse=cmd == "models")
             return True
         return False
@@ -327,7 +327,7 @@ class Menus:
         choices = self.options()
         if self.menu:
             if not choices:
-                raise ValueError("Нет совпадений · Esc отменить")
+                raise ValueError("No matches · Esc to cancel")
             choice = choices[self.selected % len(choices)][0]
             menu = self.menu
             self.menu = None

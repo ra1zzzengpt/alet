@@ -19,6 +19,7 @@ class Sessions:
                 ("jobs", "sid", "INTEGER NOT NULL DEFAULT 1"),
                 ("events", "sid", "INTEGER NOT NULL DEFAULT 1"),
                 ("events", "detail", "TEXT NOT NULL DEFAULT ''"),
+                ("events", "phase", "TEXT NOT NULL DEFAULT ''"),
             ]:
                 if field not in {r["name"] for r in self.rows(f"PRAGMA table_info({table})")}:
                     self.db.execute(f"ALTER TABLE {table} ADD COLUMN {field} {kind}")
@@ -38,7 +39,7 @@ class Sessions:
                             if self.setting("enable_" + k, "1") == "1":
                                 members[k] = {"source": "deepseek"}
                 lead = self.setting("lead", self.cfg["lead"]) if members else ""
-                title = "Демо" if self.demo else "Архив" if legacy else "Сессия 1"
+                title = "Demo" if self.demo else "Archive" if legacy else "Session 1"
                 self.db.execute(
                     "INSERT INTO sessions VALUES(1,?,?,?)", (title, json.dumps(members), lead)
                 )
@@ -56,14 +57,14 @@ class Sessions:
     def _new(self, title):
         n = self.one("SELECT COALESCE(MAX(id),0)+1 FROM sessions")[0]
         self.db.execute(
-            "INSERT INTO sessions VALUES(?,?,'{}','')", (n, title.strip()[:64] or f"Сессия {n}")
+            "INSERT INTO sessions VALUES(?,?,'{}','')", (n, title.strip()[:64] or f"Session {n}")
         )
         self.set("current", str(n))
         self.sid = n
 
     def start(self, title="", reuse_empty=False):
         if self.demo:
-            raise ValueError("В демо одна фиксированная команда")
+            raise ValueError("Demo mode uses a fixed team")
         with self.tx():
             if reuse_empty and not self.members and not self.one("SELECT 1 FROM my_events"):
                 return
@@ -71,7 +72,7 @@ class Sessions:
 
     def switch(self, sid):
         if not self.one("SELECT 1 FROM sessions WHERE id=?", sid):
-            raise ValueError("Сессия не найдена")
+            raise ValueError("Session not found")
         self.sid = sid
         self.set("current", str(sid))
 
@@ -94,23 +95,31 @@ class Sessions:
     def roster(self):
         return {
             k: (
-                "нет CLI"
+                "missing CLI"
                 if not shutil.which(v["cmd"][0])
-                else "готов"
+                else "ready"
                 if v.get("enabled_session", True)
-                else "выкл"
+                else "off"
             )
             for k, v in self.agents.items()
         }
 
     def require(self, name):
         if not name:
-            raise ValueError("Команда пуста · /add — подключить агента")
-        state = self.roster().get(name, "не добавлен")
-        if state != "готов":
-            raise ValueError(f"{name}: {state} · /team, /add или /on")
+            raise ValueError("No agents yet · /add to connect one")
+        state = self.roster().get(name, "not on the team")
+        if state != "ready":
+            raise ValueError(f"{name}: {state} · /team, /add or /on")
+
+    def speakers(self):
+        # Keep slots for removed agents so earlier messages never change color.
+        saved = self.setting(f"speakers_{self.sid}")
+        return json.loads(saved) if saved else list(self.members)
 
     def save_members(self, members, lead):
+        speakers = dict.fromkeys(self.speakers())
+        speakers.update(dict.fromkeys(members))
+        self.set(f"speakers_{self.sid}", json.dumps(list(speakers)))
         for name, old in self.members.items():
             if any(old.get(key) != members.get(name, {}).get(key) for key in ("model", "source")):
                 self.db.execute("DELETE FROM context_samples WHERE sid=? AND agent=?", (self.sid, name))
@@ -121,7 +130,7 @@ class Sessions:
 
     def edit_team(self, cmd, arg):
         if self.demo:
-            raise ValueError("В демо фиксированная команда")
+            raise ValueError("Demo mode uses a fixed team")
         args = arg.split()
         first = args[0].removeprefix("@") if args else ""
         with self.tx():
@@ -129,36 +138,36 @@ class Sessions:
             members, lead = json.loads(row["members"]), row["lead"]
             if cmd == "save":
                 if not NAME.fullmatch(arg) or not members:
-                    raise ValueError("Нужны команда и имя: /save web")
+                    raise ValueError("Save a nonempty team under a name: /save web")
                 self.db.execute(
                     "INSERT OR REPLACE INTO presets VALUES(?,?,?)", (arg, row["members"], lead)
                 )
-                return "Состав сохранён · /load " + arg
+                return "Team saved · /load " + arg
             if cmd == "context":
                 if len(args) != 2 or first not in members:
-                    raise ValueError("Формат: /context имя число или auto")
+                    raise ValueError("Usage: /context name tokens|auto")
                 if args[1] == "auto":
                     members[first].pop("window", None)
                 elif args[1].isdecimal() and 1 <= int(args[1]) <= 1_000_000_000:
                     members[first]["window"] = int(args[1])
                 else:
-                    raise ValueError("Укажи размер окна в токенах, например 128000, или auto")
+                    raise ValueError("Enter a token limit such as 128000, or auto")
                 self.save_members(members, lead)
-                return f"@{first} · лимит индикатора: {args[1]}"
+                return f"@{first} · display limit: {args[1]}"
             if self.one("SELECT 1 FROM my_jobs WHERE state IN ('running','queued','stopping')"):
-                raise ValueError("Идёт задание · дождись окончания или создай /new")
+                raise ValueError("Work is pending · wait for it to finish or use /new")
             if cmd == "load":
                 preset = self.one("SELECT * FROM presets WHERE name=?", arg)
                 if not preset:
-                    raise ValueError("Нет такого состава · /presets")
+                    raise ValueError("Preset not found · /presets")
                 members, lead = json.loads(preset["members"]), preset["lead"]
-                msg = "Загружен состав " + arg
+                msg = "Loaded team " + arg
             elif cmd == "add":
                 if first not in self.cfg["agents"] or len(args) > 3:
-                    raise ValueError("Формат: /add источник [модель] [имя] · /sources")
+                    raise ValueError("Usage: /add source [model] [name] · /sources")
                 spec = self.cfg["agents"][first]
                 if not shutil.which(spec["cmd"][0]):
-                    raise ValueError("Не найден CLI: " + spec["cmd"][0])
+                    raise ValueError("CLI not found: " + spec["cmd"][0])
                 model = model_id(args[1]) if len(args) > 1 else ""
                 name = first
                 if len(args) == 3:
@@ -169,22 +178,22 @@ class Sessions:
                         index += 1
                         name = f"{first}{index}"
                 if not NAME.fullmatch(name) or name in members:
-                    raise ValueError("Имя занято или некорректно: латиница, цифры, _ и -")
+                    raise ValueError("Name taken or invalid. Use lowercase letters, digits, _ and -")
                 members[name] = {"source": first, "model": model}
                 lead = lead or name
-                msg = "Подключён @" + name + (" · ведущий" if lead == name else "")
+                msg = "Added @" + name + (" · lead" if lead == name else "")
             elif cmd == "clear":
                 members, lead = {}, ""
-                msg = "Команда очищена · сообщения сохранены"
+                msg = "Team cleared · messages kept"
             else:
                 if first not in members:
-                    raise ValueError("Выбери участника · /team")
+                    raise ValueError("Choose an agent · /team")
                 if cmd == "clone":
                     if len(args) > 2 or (len(args) == 2 and not args[1].isdigit()):
-                        raise ValueError("Формат: /clone имя [количество]")
+                        raise ValueError("Usage: /clone name [count]")
                     count = int(args[1]) if len(args) == 2 else 1
                     if not 1 <= count <= 32:
-                        raise ValueError("За раз можно добавить от 1 до 32 копий")
+                        raise ValueError("Add between 1 and 32 copies at a time")
                     names = []
                     index = 2
                     base = first.rstrip("0123456789")[:27]
@@ -195,23 +204,23 @@ class Sessions:
                             continue
                         names.append(key)
                         members[key] = dict(members[first])
-                    msg = "Добавлены: " + ", ".join(names)
+                    msg = "Added: " + ", ".join(names)
                 elif cmd == "model":
                     if len(args) != 2:
-                        raise ValueError("Формат: /model имя ID или default")
+                        raise ValueError("Usage: /model name ID|default")
                     members[first]["model"] = model_id(args[1])
                     members[first].pop("window", None)
-                    msg = f"@{first} · модель {args[1]}"
+                    msg = f"@{first} · model {args[1]}"
                 elif cmd == "role":
                     role = arg.partition(" ")[2].strip()
                     if not role or len(role) > 300:
-                        raise ValueError("Формат: /role имя описание до 300 символов")
+                        raise ValueError("Usage: /role name description (up to 300 characters)")
                     members[first]["role"] = role
-                    msg = "Роль обновлена · @" + first
+                    msg = "Role updated · @" + first
                 elif cmd == "lead":
                     self.require(first)
                     lead = first
-                    msg = "Ведущий · @" + lead
+                    msg = "Lead · @" + lead
                 elif cmd in ("off", "on", "remove"):
                     if cmd == "remove":
                         del members[first]
@@ -222,9 +231,9 @@ class Sessions:
                     lead = lead or next(
                         (k for k, v in members.items() if v.get("enabled_session", True)), ""
                     )
-                    msg = {"remove": "Удалён", "on": "Включён", "off": "Отключён"}[cmd] + " @" + first
+                    msg = {"remove": "Removed", "on": "Enabled", "off": "Disabled"}[cmd] + " @" + first
                 else:
-                    raise ValueError("Неизвестная команда")
+                    raise ValueError("Unknown command")
             materialize(self.cfg["agents"], members)
             self.save_members(members, lead)
             return msg

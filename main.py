@@ -11,17 +11,19 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(
         prog="alet",
-        description="alet · терминал команды агентов",
-        epilog='Без команды открывается консоль. Примеры: alet team · alet send "задача" · alet help',
+        description="alet · multi-agent terminal",
+        epilog='Run without a command to open the console. Examples: alet team · alet send "task" · alet help',
     )
-    parser.add_argument("-c", "--continue", dest="resume", action="store_true", help="последняя сессия")
-    parser.add_argument("-s", "--session", type=int, help="открыть сессию по номеру")
-    parser.add_argument("-C", "--project", help="каталог проекта")
+    parser.add_argument(
+        "-c", "--continue", dest="resume", action="store_true", help="continue the last session"
+    )
+    parser.add_argument("-s", "--session", type=int, help="open a session by number")
+    parser.add_argument("-C", "--project", help="project directory")
     parser.add_argument(
         "--demo",
         action="store_true",
         default=os.getenv("ALET_DEMO") == "1",
-        help="симуляция без обращений к моделям",
+        help="simulate a team without calling any models",
     )
     parser.add_argument(
         "action",
@@ -31,7 +33,7 @@ def main():
     parser.add_argument("text", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if os.getenv("ALET_AGENT") and args.action not in ("inbox", "say"):
-        raise ValueError("Из процесса агента доступны только inbox и say")
+        raise ValueError("Agents can only use inbox and say")
     board = Board(args.project, args.demo)
     if args.session is not None:
         board.switch(args.session)

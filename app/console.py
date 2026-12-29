@@ -14,19 +14,25 @@ from prompt_toolkit.styles import Style
 from prompt_toolkit.utils import get_cwidth
 from prompt_toolkit.widgets import TextArea
 
+from .chat import SPEAKER_STYLES, part
 from .clicks import Row, button, clicked
 from .control import command, job_lines, number
 from .menus import Menus
-from .panels import Panels, part
+from .panels import Panels
 from .store import clip
 
 STYLE = Style.from_dict(
     {
-        "": "bg:#101117 #e4e6f4",
+        **SPEAKER_STYLES,
+        "": "bg:#101117 #e1e6f0",
+        "request": "#e5edff bold",
+        "activity": "#b0bace",
+        "muted": "#8993ac",
+        "errorbody": "#ffb1b8",
         "bar": "bg:#191c27 #d5daeb",
         "brand": "bg:#b9c9ff #13203e bold",
         "dim": "#929bb5",
-        "user": "#b8caff bold",
+        "user": "#86b4ff bold",
         "cyan": "#7edccc bold",
         "amber": "#f6c982",
         "red": "#ff9199 bold",
@@ -95,6 +101,7 @@ class Panel(UIControl):
 class Console(Panels, Menus):
     def __init__(self, board):
         self.b = board
+        self.sync_speakers()
         self.page, self.job, self.scroll = "log", None, 0
         self.height = 15
         self.mouse = True
@@ -165,7 +172,7 @@ class Console(Panels, Menus):
         return [
             button(
                 "cyan",
-                "  ↵ Выбрать  " if self.menu else "  ↵ Отправить  ",
+                "  ↵ Select  " if self.menu else "  ↵ Send  ",
                 self.editor.buffer.validate_and_handle,
             )
         ]
@@ -184,7 +191,9 @@ class Console(Panels, Menus):
 
     def toggle_mouse(self):
         self.mouse = not self.mouse
-        self.notice = "Мышь включена" if self.mouse else "Мышь передана терминалу · F6 вернуть клики"
+        self.notice = (
+            "Mouse enabled" if self.mouse else "Terminal selection enabled · F6 to restore clicks"
+        )
         self.notice_end = time.monotonic() + 4
 
     def palette(self):
@@ -193,6 +202,7 @@ class Console(Panels, Menus):
 
     def content(self, width, height):
         self.height = height
+        self.sync_speakers()
         rows = []
         w = max(1, width - 5)
 
@@ -260,20 +270,20 @@ class Console(Panels, Menus):
         if self.notice and time.monotonic() < self.notice_end:
             return [part("amber", "  " + self.notice)]
         if self.menu:
-            return [part("dim", "  Вводи для поиска · Enter выбрать · Esc отменить")]
+            return [part("dim", "  Type to filter · Enter to select · Esc to close")]
         if self.b.stalled():
-            return [part("red", "  Диспетчер не отвечает · проверь процессы, затем /resume")]
+            return [part("red", "  Worker not responding · check processes, then /resume")]
         if self.anchor is not None:
-            return [part("amber", "  ↑ История · Ctrl+End к новым сообщениям")]
+            return [part("amber", "  ↑ Reading history · Ctrl+End to follow new messages")]
         if self.scroll:
-            return [part("amber", "  ↕ прокрутка · Ctrl+Home в начало")]
+            return [part("amber", "  ↕ scrolling · Ctrl+Home to jump to the top")]
         return [
             part("split", "  ── "),
             part(
                 "dim",
-                "Напиши задачу или / для команд"
+                "Type a task, @agent or / for commands"
                 if self.b.lead
-                else "/add  подключить агента    /sessions  открыть чат",
+                else "/add  connect an agent    /sessions  open a conversation",
             ),
         ]
 
@@ -315,7 +325,7 @@ class Console(Panels, Menus):
                 self.page_to("log")
                 self.notice = msg
         except (ValueError, OSError, sqlite3.Error) as exc:
-            self.notice = "Ошибка: " + str(exc)
+            self.notice = "Error: " + str(exc)
             self.notice_end = time.monotonic() + 7
             if self.draft is not None:
                 self.restore_draft()

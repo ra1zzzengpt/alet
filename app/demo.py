@@ -23,25 +23,34 @@ if phase == "plan":
     text = json.dumps(
         {
             "steps": [
-                {"agent": "deepseek", "stage": 1, "task": "Подготовить API", "files": ["src/api"]},
-                {"agent": "agy", "stage": 1, "task": "Собрать интерфейс", "files": ["src/ui"]},
+                {
+                    "agent": "deepseek",
+                    "stage": 1,
+                    "task": "Implement the search API",
+                    "files": ["src/api"],
+                },
+                {"agent": "agy", "stage": 1, "task": "Build the search panel", "files": ["src/ui"]},
             ]
         },
         ensure_ascii=False,
     )
 elif phase == "review":
-    emit(type="tool_start", name="Проверяю совместимость (демо)")
+    emit(type="tool_start", name="Review API and UI compatibility")
     time.sleep(0.8)
-    text = "Демо завершено. Оба отчёта получены. Реальные модели не запускались, файлы проекта не изменялись."
+    text = "**Demo complete.** Both agents reported back. No models were called or files changed."
 else:
-    emit(type="tool_start", name="Анализ файлов (демо)")
+    emit(type="tool_start", name="Read project files")
     time.sleep(1)
-    emit(type="text", delta="Проверяю совместимость изменений на примере тестов.")
+    emit(type="text", delta="Checking how the interface handles an empty search.")
     emit(
         type="tool_start",
         name="bash",
-        args={"command": "make test", "description": "Запуск тестов (демо)"},
+        args={"command": "make test", "description": "Run integration tests"},
     )
     time.sleep(1)
-    text = f"{name}: имитация работы завершена, отчёт передан."
+    text = (
+        "Added `GET /search` with pagination and an empty result test."
+        if name == "deepseek"
+        else "Connected the search field and added loading and empty states."
+    )
 emit(type="result", summary=text, status="done")

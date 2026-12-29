@@ -24,7 +24,7 @@ class BoardCase(unittest.IsolatedAsyncioTestCase):
         self.b.wake = lambda: None
         self.b.cfg["lead"] = "head"
         self.b.cfg["agents"] = {
-            name: {"cmd": [sys.executable, "-c", 'print("готово")']} for name in ["head", "w1", "w2"]
+            name: {"cmd": [sys.executable, "-c", 'print("done")']} for name in ["head", "w1", "w2"]
         }
         self.b.save_members({k: {"source": k} for k in self.b.cfg["agents"]}, "head")
         self.tasks = {}
@@ -50,8 +50,8 @@ class BoardCase(unittest.IsolatedAsyncioTestCase):
         b = self.b
         job = b.submit("task")
         b.db.execute("UPDATE steps SET state='done'")
-        b.add_step(job, "w1", "work", 1, "часть", [])
-        b.add_step(job, "head", "review", 2, "проверка")
+        b.add_step(job, "w1", "work", 1, "part", [])
+        b.add_step(job, "head", "review", 2, "review")
         b.db.execute("UPDATE steps SET state='failed' WHERE phase='work'")
         b.db.execute("UPDATE jobs SET state='failed'")
         with self.assertRaises(ValueError):
@@ -62,7 +62,7 @@ class BoardCase(unittest.IsolatedAsyncioTestCase):
         await self.tick()
         self.assertEqual(b.job(job)["state"], "done")
         self.assertEqual(len(self.tasks), 1)
-        self.assertIn("без повторного запуска", b.one("SELECT result FROM steps WHERE phase='work'")[0])
+        self.assertIn("without rerunning", b.one("SELECT result FROM steps WHERE phase='work'")[0])
 
     def test_scrollback(self):
         from prompt_toolkit.application import create_app_session
@@ -127,28 +127,28 @@ class BoardCase(unittest.IsolatedAsyncioTestCase):
 
     async def test_parallel_then_review(self):
         b = self.b
-        job = b.submit("Проверь")
+        job = b.submit("Check")
         plan = json.dumps({"steps": [{"agent": n, "task": "ok", "files": [n]} for n in ("w1", "w2")]})
         b.cfg["agents"]["head"]["cmd"][-1] = "print(" + repr(plan) + ")"
         await self.tick()
         b.cfg["agents"]["head"]["cmd"][-1] = (
-            'import sys; assert "уточнение" in sys.stdin.read();print("результат")'
+            'import sys; assert "new note" in sys.stdin.read();print("result")'
         )
         worker.schedule(b, self.tasks)
         self.assertEqual(len(b.rows("SELECT 1 FROM steps WHERE state='running'")), 2)
-        command(b, "note", "1 уточнение")
+        command(b, "note", "1 new note")
         await asyncio.gather(*self.tasks.values())
         await self.tick()
         await self.tick()
         self.assertEqual(b.job(job)["state"], "done")
-        b.submit("Дальше")
-        self.assertIn("результат", prompt(b, b.one("SELECT * FROM steps WHERE job=2")))
+        b.submit("Continue")
+        self.assertIn("result", prompt(b, b.one("SELECT * FROM steps WHERE job=2")))
 
     async def test_serial_and_pause(self):
         b = self.b
-        job = b.submit("один", "w1")
-        b.add_step(job, "w2", "work", 0, "два")
-        b.add_step(job, "head", "review", 1, "три")
+        job = b.submit("one", "w1")
+        b.add_step(job, "w2", "work", 0, "two")
+        b.add_step(job, "head", "review", 1, "three")
         command(b, "pause")
         await self.tick()
         self.assertEqual(b.job(job)["state"], "queued")
@@ -160,7 +160,7 @@ class BoardCase(unittest.IsolatedAsyncioTestCase):
     async def test_retry(self):
         b = self.b
         b.cfg["agents"]["w1"]["cmd"][-1] = "raise SystemExit(2)"
-        job = b.submit("Текст", "w1")
+        job = b.submit("Text", "w1")
         await self.tick()
         await self.tick()
         self.assertEqual(b.job(job)["state"], "failed")
@@ -172,7 +172,7 @@ class BoardCase(unittest.IsolatedAsyncioTestCase):
     async def test_cancel(self):
         b = self.b
         b.cfg["agents"]["w1"]["cmd"][-1] = "import time; time.sleep(20)"
-        job = b.submit("Текст", "w1")
+        job = b.submit("Text", "w1")
         worker.schedule(b, self.tasks)
         await asyncio.sleep(0.15)
         command(b, "cancel", "1")
@@ -182,15 +182,15 @@ class BoardCase(unittest.IsolatedAsyncioTestCase):
 
     def test_messaging(self):
         b = self.b
-        b.submit("тест", "w1")
+        b.submit("test", "w1")
         b.db.execute("UPDATE steps SET state='running'")
         with patch.dict(os.environ, ALET_JOB="1", ALET_AGENT="w1"):
-            command(b, "say", "привет")
-            self.assertIn("привет", command(b, "inbox"))
+            command(b, "say", "hello")
+            self.assertIn("hello", command(b, "inbox"))
 
     def test_crash_recovery(self):
         b = self.b
-        b.submit("тест", "w1")
+        b.submit("test", "w1")
         b.db.execute("UPDATE jobs SET state='running'")
         b.db.execute("UPDATE steps SET state='running'")
         worker.recover(b)
@@ -210,8 +210,8 @@ class Formats(unittest.TestCase):
         }
         for state in ("RUNNING", "DONE"):
             out.line(json.dumps({"event": "step_update", "step_update": {**step, "state": state}}))
-        out.line(json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "готово"}}))
-        self.assertEqual(out.result(0), "готово")
+        out.line(json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "done"}}))
+        self.assertEqual(out.result(0), "done")
         self.assertEqual(len(events), 1)
         self.assertIn("a.txt", events[0])
         self.assertNotIn("private", events[0])
@@ -227,14 +227,14 @@ class Formats(unittest.TestCase):
 
     def test_events(self):
         for fmt, event in [
-            ("freehand", {"type": "result", "summary": "тест"}),
-            ("opencode", {"type": "text", "part": {"text": "тест"}}),
-            ("codex", {"type": "item.completed", "item": {"type": "agent_message", "text": "тест"}}),
-            ("stream", {"type": "result", "result": "тест"}),
+            ("freehand", {"type": "result", "summary": "test"}),
+            ("opencode", {"type": "text", "part": {"text": "test"}}),
+            ("codex", {"type": "item.completed", "item": {"type": "agent_message", "text": "test"}}),
+            ("stream", {"type": "result", "result": "test"}),
         ]:
             output = Output(fmt, lambda msg: self.fail(msg))
             output.line(json.dumps({"type": "reasoning", "delta": "ignore"}))
             output.line(json.dumps(event))
-            self.assertEqual(output.result(0), "тест")
+            self.assertEqual(output.result(0), "test")
             with self.assertRaises(ValueError):
                 output.result(2)

@@ -98,12 +98,12 @@ class Sessions(unittest.IsolatedAsyncioTestCase):
             "freehand", self.fail, lambda body, cmd, kind: b.emit(None, "agent", body, kind, cmd)
         )
         decoder.line(json.dumps({"type": "reasoning", "delta": "private"}))
-        decoder.line(json.dumps({"type": "text", "delta": "Проверяю проект"}))
+        decoder.line(json.dumps({"type": "text", "delta": "Checking project files"}))
         for cmd in ["make test", "API_KEY=private"]:
             decoder.line(json.dumps({"type": "tool_start", "name": "bash", "args": {"command": cmd}}))
         self.assertEqual(b.event_window(None, None, 30, 0), [])
         events = b.event_window(None, None, 30, 1)
-        self.assertEqual(events[0]["body"], "Проверяю проект")
+        self.assertEqual(events[0]["body"], "Checking project files")
         self.assertEqual(events[1]["detail"], "make test")
         self.assertNotIn("private", str([dict(e) for e in events]))
 

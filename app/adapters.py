@@ -47,7 +47,7 @@ class Output:
                     r"(?i)bearer\s|authorization:|api[_-]?key|password|token|secret|sk-[\w-]{12,}|://[^/\s]+:[^/\s]+@",
                     cmd,
                 ):
-                    cmd = "[команда скрыта: возможны учётные данные]"
+                    cmd = "[command hidden: possible credentials]"
                 self.record(summary, cmd, "tool")
             else:
                 self.notify(summary)
@@ -70,18 +70,18 @@ class Output:
                 self.agy_tools.add(index)
                 self.tool(name, info.get("parameters"))
         elif event == "error":
-            self.err = str(data.get("error") or data.get("message") or "Ошибка Antigravity")[:1600]
+            self.err = str(data.get("error") or data.get("message") or "Antigravity error")[:1600]
         elif event == "result":
             result = data.get("result") or {}
             status = result.get("status")
             response = result.get("response")
             if status != "SUCCESS":
-                cause = result.get("error") or result.get("message") or response or "нет пояснения"
+                cause = result.get("error") or result.get("message") or response or "no details"
                 self.err = f"Antigravity {status}: {cause}"[:1600]
             elif isinstance(response, str) and response.strip():
                 self.final = response
             else:
-                self.err = "Antigravity SUCCESS без отчёта. Проверь файлы перед повтором."
+                self.err = "Antigravity reported success without an answer. Check files before retrying."
 
     def line(self, line, stderr=False):
         if stderr:
@@ -106,7 +106,7 @@ class Output:
         if self.fmt == "agy" and data.get("event"):
             self.agy_event(data)
         elif typ == "error" and self.fmt != "codex":
-            self.err = str(data.get("error") or data.get("message") or "ошибка CLI")[:1600]
+            self.err = str(data.get("error") or data.get("message") or "CLI error")[:1600]
         elif self.fmt == "freehand":
             if typ == "tool_start":
                 self.progress()
@@ -149,15 +149,18 @@ class Output:
             elif typ == "result":
                 self.final = str(data.get("result") or "")
                 if data.get("is_error"):
-                    self.err = self.final or str(data.get("errors", "ошибка CLI"))
+                    self.err = self.final or str(data.get("errors", "CLI error"))
 
     def result(self, code):
         answer = clean(self.final or self.text)
         if self.fmt == "agy" and not (self.err or self.diag or answer):
-            self.err = "Antigravity не прислал финальное событие result. Проверь файлы перед повтором."
+            self.err = "Antigravity returned no final result event. Check files before retrying."
         if code or self.err or not answer:
             detail = clean(
-                self.err or self.diag.strip() or answer or "нет ответа, проверь формат и авторизацию"
+                self.err
+                or self.diag.strip()
+                or answer
+                or "no response; check the output format and authentication"
             )
-            raise ValueError(f"CLI (код {code}): {detail[-1800:]}")
+            raise ValueError(f"CLI (exit {code}): {detail[-1800:]}")
         return answer[:32000]

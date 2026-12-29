@@ -6,72 +6,72 @@ from .profiles import catalog, login
 from .store import CONFIG, PHASES, STATES, clip
 
 COMMANDS = {
-    "add": "добавить агента",
-    "clone": "создать копии агента",
-    "model": "сменить модель",
-    "context": "лимит индикатора контекста",
-    "login": "войти через родной CLI",
-    "remove": "убрать агента",
-    "team": "показать команду",
-    "lead": "выбрать ведущего",
-    "role": "назначить роль",
-    "off": "отключить агента",
-    "on": "включить агента",
-    "clear": "убрать всех агентов",
-    "save": "сохранить состав",
-    "load": "загрузить состав",
-    "presets": "сохранённые составы",
-    "sources": "доступные подключения",
-    "models": "каталог моделей",
-    "new": "новая сессия",
-    "sessions": "история сессий",
-    "switch": "открыть сессию",
-    "jobs": "задания",
-    "show": "этапы задания",
-    "log": "лента задания или вся сессия",
-    "note": "уточнить задание",
-    "pause": "пауза проекта",
-    "resume": "возобновить очередь",
-    "cancel": "отменить задание",
-    "retry": "повторить шаг",
-    "accept": "принять готовые файлы",
-    "config": "расположение файлов",
-    "help": "помощь",
-    "quit": "отключиться",
+    "add": "Add an agent",
+    "clone": "Clone an agent",
+    "model": "Change model",
+    "context": "Set context display limit",
+    "login": "Sign in through the native CLI",
+    "remove": "Remove an agent",
+    "team": "Show team",
+    "lead": "Choose team lead",
+    "role": "Set agent role",
+    "off": "Disable an agent",
+    "on": "Enable an agent",
+    "clear": "Remove all agents",
+    "save": "Save team preset",
+    "load": "Load team preset",
+    "presets": "List saved teams",
+    "sources": "Available providers",
+    "models": "Browse models",
+    "new": "Start a session",
+    "sessions": "Session history",
+    "switch": "Open a session",
+    "jobs": "Show jobs",
+    "show": "Inspect job steps",
+    "log": "View a job or session log",
+    "note": "Add a job note",
+    "pause": "Pause the project queue",
+    "resume": "Resume the queue",
+    "cancel": "Cancel a job",
+    "retry": "Retry failed steps",
+    "accept": "Accept existing files",
+    "config": "Show local paths",
+    "help": "Help",
+    "quit": "Disconnect",
 }
 HELP = """alet   /   Agent tool from Let
-  /add                    выбрать CLI и модель · первый агент становится ведущим
-  /login                  авторизоваться через встроенный вход CLI
-  /add freehand default   быстро добавить с моделью по умолчанию
-  /add opencode ID dev    выбрать источник, ID модели и своё имя
-  /clone deepseek 2       добавить 2 копии агента с той же моделью и ролью
-  /model [агент]          выбрать другую модель · default сбрасывает выбор
-  /context имя N          индикатор: размер окна в токенах или auto
-  /role имя текст         назначить роль для распределения задач
-  /remove имя   /clear    убрать одного агента / всех, не удаляя переписку
-  /save web   /load web   сохранить или заменить состав · /presets — список
-  /new [имя]  /sessions   новая сессия / открыть старую · запуск alet -c для возврата
-  F5                      сводка → действия → команды
-ЗАДАНИЯ
-  текст                   ведущий распределит работу и проверит результат
-  @имя текст              поручить одному агенту без планирования
-  /jobs                   список заданий
-  /show N                 этапы задания, исполнители и статус
-  /log [N]                открыть ленту задания или общую ленту
-  /note N текст           уточнение для следующих шагов и alet inbox
-  /cancel N               остановить задание без отката файлов
-  /retry N [имя]          повторить неудачные шаги, можно заменить агента
-  /accept N имя           принять файлы ошибочного шага без повтора
-  /pause   /resume        не начинать новые шаги / продолжить
-КОМАНДА
-  /team                   состояние и роли всех агентов
-  /on имя   /off имя      включить / отключить агента в этом проекте
-  /lead имя               выбрать ведущего новых заданий
-  /config                 пути к проекту, конфигурации и данным
-КОНСОЛЬ
-  F1 помощь   F2 лента   F3 задания   F4 команда   F6 мышь вкл/выкл
-  Колесо или PgUp/Dn прокрутка   Ctrl+↑↓ по строке   Ctrl+Home/End начало/конец
-  ↑ ↓ история   Esc лента   Ctrl+C очистить   Ctrl+D или /quit отключиться"""
+  /add                    Choose a CLI and model. The first agent leads the team.
+  /login                  Sign in through the native CLI
+  /add freehand default   Add Freehand with its default model
+  /add opencode ID dev    Specify a source, model ID and custom name
+  /clone deepseek 2       Make two copies with the same model and role
+  /model [agent]          Select a model, or use default to reset it
+  /context agent N        Set the display limit in tokens, or use auto
+  /role agent text        Describe the role for the planner
+  /remove name   /clear   Remove one or all agents without deleting messages
+  /save web   /load web   Save or replace the team; /presets lists saved teams
+  /new [name]  /sessions  Start or open a session; alet -c resumes the last one
+  F5                      Summary → Activity → Commands
+JOBS
+  text                    Ask the lead to delegate and review the work
+  @agent text             Assign directly without planning
+  /jobs                   List jobs
+  /show N                 Inspect job stages, agents and status
+  /log [N]                Open a specific job or the session feed
+  /note N text            Leave a note for future steps and alet inbox
+  /cancel N               Stop without reverting file changes
+  /retry N [name]         Retry failed steps, optionally with a different agent
+  /accept N name          Accept the files of a failed step without rerunning it
+  /pause   /resume        Pause or resume new steps across this project
+TEAM
+  /team                   Show status, context and roles
+  /on name   /off name    Enable or disable an agent
+  /lead name              Choose the lead for new jobs
+  /config                 Show paths to project, configuration and data
+SHORTCUTS
+  F1 Help   F2 Chat   F3 Jobs   F4 Team   F6 Toggle mouse
+  Wheel or PgUp/Dn to scroll   Ctrl+↑↓ by line   Ctrl+Home/End first/latest
+  ↑ ↓ Input history   Esc Close   Ctrl+C Clear   Ctrl+D or /quit Disconnect"""
 
 
 def stamp(when):
@@ -81,17 +81,17 @@ def stamp(when):
 def team_lines(board):
     agents = board.agents
     if not agents:
-        yield "Команда пуста · /add для подключения"
+        yield "No agents yet · /add to connect one"
     for name, status in board.roster().items():
         spec = agents[name]
-        role = f"{spec['source']} · {spec['model'] or 'по умолчанию'} · {spec['role']}"
+        role = f"{spec['source']} · {spec['model'] or 'default'} · {spec['role']}"
         yield f"{'◆' if name == board.lead else '·'} {name:<13} {status:<9} {role}"
 
 
 def job_lines(board, job=None):
     jobs = [board.job(job)] if job else board.rows("SELECT * FROM my_jobs ORDER BY id DESC LIMIT 50")
     if not jobs:
-        yield "Заданий пока нет."
+        yield "No jobs yet."
     for j in jobs:
         title = j["title"] if job else clip(j["title"], 78)
         yield f"#{j['id']}  {STATES[j['state']]}  ·  {title}"
@@ -99,13 +99,13 @@ def job_lines(board, job=None):
             for s in board.rows("SELECT * FROM steps WHERE job=? ORDER BY stage,id", j["id"]):
                 yield f"   {s['stage']} · {s['agent']}  {PHASES[s['phase']]}  {STATES[s['state']]}  {s['task'] if job else clip(s['task'], 48)}"
                 if job and s["phase"] == "work":
-                    yield "       пути: " + s["files"]
+                    yield "       paths: " + s["files"]
 
 
 def number(arg):
     arg = arg.removeprefix("#")
     if not arg.isdecimal() or not 0 < int(arg) < 2**63:
-        raise ValueError("Укажи номер задания, например 1")
+        raise ValueError("Enter a job number, for example 1")
     return int(arg)
 
 
@@ -116,11 +116,11 @@ def command(board, cmd, arg=""):
         if arg.startswith("@"):
             parts = arg.split(maxsplit=1)
             if len(parts) != 2:
-                raise ValueError("Формат: @имя задание")
+                raise ValueError("Usage: @name task")
             job = board.submit(parts[1], parts[0][1:])
         else:
             job = board.submit(arg)
-        return f"#{job} в очереди" + (" · пауза, продолжить: /resume" if board.paused else "")
+        return f"#{job} queued" + (" · paused · /resume to start" if board.paused else "")
     if cmd in ("cancel", "retry", "accept", "note"):
         n, _, text = arg.partition(" ")
         board.change(
@@ -128,11 +128,7 @@ def command(board, cmd, arg=""):
             number(n),
             text.strip().removeprefix("@") if cmd in ("retry", "accept") else text.strip(),
         )
-        return (
-            "Уточнение сохранено · текущий шаг увидит его только через inbox"
-            if cmd == "note"
-            else "Принято"
-        )
+        return "Note saved · active agents must check their inbox to see it" if cmd == "note" else "Done"
     if cmd in (
         "context",
         "on",
@@ -150,7 +146,7 @@ def command(board, cmd, arg=""):
         return board.edit_team(cmd, arg)
     if cmd == "sources":
         return "\n".join(
-            f"{k:<15} {v.get('title', k)} · {'установлен' if shutil.which(v['cmd'][0]) else 'нет CLI'}"
+            f"{k:<15} {v.get('title', k)} · {'installed' if shutil.which(v['cmd'][0]) else 'missing CLI'}"
             for k, v in board.cfg["agents"].items()
         )
     if cmd == "login":
@@ -158,17 +154,17 @@ def command(board, cmd, arg=""):
     if cmd == "models":
         source = board.members.get(name, {}).get("source", name)
         if source not in board.cfg["agents"]:
-            raise ValueError("Укажи подключение · /sources")
+            raise ValueError("Choose a provider · /sources")
         return (
             "\n".join(catalog(source, board.cfg["agents"][source], board.project))
-            or "Автосписок недоступен · введи ID вручную"
+            or "No catalog available · type a model ID manually"
         )
     if cmd == "new":
         board.start(arg)
-        return f"Новая сессия №{board.sid}"
+        return f"New session #{board.sid}"
     if cmd == "switch":
         board.switch(number(arg))
-        return f"Сессия №{board.sid}"
+        return f"Session #{board.sid}"
     if cmd == "sessions":
         return "\n".join(
             f"{'◆' if board.sid == r['id'] else '·'} {r['id']}  {r['title']}  {r['lead']}"
@@ -179,12 +175,12 @@ def command(board, cmd, arg=""):
             "\n".join(
                 f"{r['name']}  ·  {r['lead']}" for r in board.rows("SELECT * FROM presets ORDER BY name")
             )
-            or "Нет сохранённых команд · /save имя"
+            or "No saved teams · /save name"
         )
     if cmd in ("pause", "resume"):
         with board.tx():
             board.set("paused", "1" if cmd == "pause" else "0")
-            msg = "Пауза после текущих шагов" if cmd == "pause" else "Очередь включена"
+            msg = "Queue paused · active steps will finish" if cmd == "pause" else "Queue resumed"
             board.emit(None, "alet", msg)
         if cmd == "resume":
             board.wake()
@@ -199,28 +195,28 @@ def command(board, cmd, arg=""):
         events = board.events(number(arg) if arg else None, 1000)
         return (
             "\n".join(f"{stamp(e['ts'])}  #{e['job'] or '-'}  {e['who']}  {e['body']}" for e in events)
-            or "Лента пуста"
+            or "No messages yet"
         )
     if cmd == "config":
-        return f"Проект: {board.project}\nПрофили: {CONFIG}\nДанные: {board.dir}"
+        return f"Project: {board.project}\nProfiles: {CONFIG}\nData: {board.dir}"
     if cmd in ("say", "inbox"):
         job = number(os.environ.get("ALET_JOB", ""))
         who = os.environ.get("ALET_AGENT")
         if not board.one("SELECT 1 FROM steps WHERE job=? AND agent=? AND state='running'", job, who):
-            raise ValueError("Команда доступна агенту во время шага")
+            raise ValueError("Only agents with a running step can use this command")
         if cmd == "say":
             if not arg:
-                raise ValueError("Нужен текст")
+                raise ValueError("Message text required")
             board.emit(job, who, arg[:4000], "chat")
-            return "Сообщение опубликовано"
+            return "Message sent"
         return (
             "\n".join(
                 f"{e['who']}: {e['body']}"
                 for e in board.events(job, 500)
                 if e["kind"] in ("chat", "note", "result")
             )
-            or "Нет сообщений"
+            or "No messages"
         )
     if cmd == "help":
         return HELP
-    raise ValueError("Нет такой команды. Справка: /help")
+    raise ValueError("Unknown command. See /help")

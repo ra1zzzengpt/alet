@@ -89,7 +89,7 @@ class ContextAndMouse(unittest.TestCase):
     def test_mouse_agent_menu_and_draft(self):
         with create_app_session(input=DummyInput(), output=DummyOutput()):
             ui = Console(self.b)
-            ui.fill("черновик")
+            ui.fill("draft")
             panel = Panel(ui.sidebar, ui.move_side)
             panel.create_content(35, 20)
             panel.mouse_handler(
@@ -97,10 +97,60 @@ class ContextAndMouse(unittest.TestCase):
             )
             self.assertEqual(ui.menu["agent"], "freehand")
             ui.cancel_menu()
-            self.assertEqual(ui.editor.text, "черновик")
+            self.assertEqual(ui.editor.text, "draft")
             ui.click_command("login", "freehand")
             self.assertEqual(ui.menu["kind"], "confirm_login")
             with patch.object(ui, "start_login") as login:
                 ui.pick(0)
                 login.assert_not_called()
-            self.assertEqual(ui.editor.text, "черновик")
+            self.assertEqual(ui.editor.text, "draft")
+
+    def test_speakers_and_mentions_keep_their_colors(self):
+        command(self.b, "clone", "freehand 2")
+        with create_app_session(input=DummyInput(), output=DummyOutput()):
+            ui = Console(self.b)
+            before = ui.speaker_styles.copy()
+            self.assertEqual(len(set(before.values())), 3)
+            first = ui.speaker("freehand")
+            self.assertEqual(ui.inline("@freehand"), [("class:" + first, "@freehand")])
+            command(self.b, "remove", "freehand")
+            command(self.b, "add", "freehand default helper")
+            ui.sync_speakers()
+            for k, v in before.items():
+                self.assertEqual(ui.speaker(k), v)
+            self.assertNotIn(ui.speaker("helper"), before.values())
+            members = ui.agent_rows(60)
+            self.assertIn(
+                "class:" + ui.speaker("freehand2"),
+                [s for row in members for s, t in row if "freehand2" in t],
+            )
+
+    def test_summary_retains_live_agents_and_history(self):
+        b = self.b
+        b.emit(1, "dev", "starting", "start")
+        b.emit(1, "qa", "testing", "start")
+        b.emit(1, "dev", "running checks", "tool")
+        b.emit(1, "dev", "Checked.", "result", phase="work")
+        b.emit(2, "qa", "Done", "result", phase="work")
+        visible = b.event_window(1, None, 10)
+        self.assertEqual([r["body"] for r in visible], ["testing", "Checked."])
+        self.assertEqual(
+            [r["kind"] for r in b.event_window(1, None, 10, 1)], ["start", "start", "tool", "result"]
+        )
+        self.assertEqual(visible[-1]["phase"], "work")
+        b.emit(1, "dev", "next stage", "start")
+        self.assertEqual(b.event_window(1, None, 1)[0]["body"], "next stage")
+
+    def test_turn_labels_and_code(self):
+        with create_app_session(input=DummyInput(), output=DummyOutput()):
+            ui = Console(self.b)
+            self.b.emit(1, "You", "Verify `search`", "request")
+            self.b.emit(1, "freehand", "Plan:\n1 · @freehand  Test", "result", phase="plan")
+            self.b.emit(1, "freehand", "```sh\nmake test\n```", "result", phase="work")
+            self.b.emit(1, "freehand", "**Done**", "result", phase="review")
+            rows = ui.content(65, 40)
+            text = "\n".join("".join(t for _, t in row) for row in rows)
+            for label in ("You   Request", "freehand   Plan", "freehand   Report", "freehand   Review"):
+                self.assertIn(label, text)
+            self.assertNotIn("**", text)
+            self.assertIn(("class:code", "make test"), [item for row in rows for item in row])

@@ -9,7 +9,7 @@ import time
 from .adapters import Output
 from .context import Meter
 from .plan import conflict, parse_plan, prompt
-from .store import PHASES, ROOT, clip, config
+from .store import ROOT, clip, config
 
 
 async def terminate(proc):
@@ -79,16 +79,16 @@ async def execute(board, step):
 
 
 def expand(board, step, result):
-    team = {a for a, status in board.roster().items() if status == "готов"}
+    team = {a for a, status in board.roster().items() if status == "ready"}
     plan = parse_plan(result, team, board.cfg["max_steps"], board.project)
     if isinstance(plan, str):
         return plan
     num = step["job"]
     for agent, stage, task, files in plan:
         board.add_step(num, agent, "work", stage, task, files)
-    board.add_step(num, step["agent"], "review", plan[-1][1] + 1, "Интеграция и финальная проверка")
-    return "План:\n" + "\n".join(
-        f"{stage} · @{agent}  {task}  [{', '.join(files) or 'чтение'}]"
+    board.add_step(num, step["agent"], "review", plan[-1][1] + 1, "Integration and final checks")
+    return "Plan:\n" + "\n".join(
+        f"{stage} · @{agent}  {task}  [{', '.join(files) or 'read only'}]"
         for agent, stage, task, files in plan
     )
 
@@ -99,9 +99,9 @@ async def run_step(board, step):
     try:
         result = await execute(board, step)
     except asyncio.CancelledError:
-        result, state = "Процесс остановлен", "cancelled"
+        result, state = "Process stopped", "cancelled"
     except TimeoutError:
-        result, state = f"Тайм-аут: {board.cfg['timeout']} с", "failed"
+        result, state = f"Timed out after {board.cfg['timeout']}s", "failed"
     except Exception as exc:  # noqa: BLE001 - record adapter failures without dropping sibling tasks
         result, state = str(exc) or type(exc).__name__, "failed"
     with board.tx():
@@ -111,12 +111,12 @@ async def run_step(board, step):
             try:
                 result = expand(board, step, result)
             except (TypeError, ValueError, OSError, RecursionError) as exc:
-                result, state = f"План отклонён: {exc}. Ответ: {result[:1500]}", "failed"
+                result, state = f"Plan rejected: {exc}. Response: {result[:1500]}", "failed"
         board.db.execute(
             "UPDATE steps SET state=?, result=?, ended=? WHERE id=?",
             (state, result, time.time(), step["id"]),
         )
-        board.emit(num, who, result, "error" if state == "failed" else "result")
+        board.emit(num, who, result, "error" if state == "failed" else "result", phase=step["phase"])
 
 
 def schedule(board, tasks):
@@ -142,12 +142,12 @@ def schedule(board, tasks):
                     if task and not task.cancelling():
                         task.cancel()
                 return True
-            state, message = "cancelled", "Задание отменено"
+            state, message = "cancelled", "Job cancelled"
         elif failed or not (running or pending):
             if running:
                 return True
             state, message = (
-                ("failed", f"Ошибка · /retry {num} [агент]") if failed else ("done", "Задание завершено")
+                ("failed", f"Failed · /retry {num} [agent]") if failed else ("done", "Job complete")
             )
         else:
             if board.paused:
@@ -171,7 +171,12 @@ def schedule(board, tasks):
                 board.db.execute(
                     "UPDATE steps SET state='running', started=? WHERE id=?", (time.time(), s["id"])
                 )
-                board.emit(num, s["agent"], PHASES[s["phase"]] + " · " + clip(s["task"], 120), "start")
+                activity = {
+                    "plan": "Planning the work…",
+                    "direct": "Working…",
+                    "review": "Reviewing the changes…",
+                }.get(s["phase"], clip(s["task"], 120))
+                board.emit(num, s["agent"], activity, "start", phase=s["phase"])
                 tasks[s["id"]] = asyncio.create_task(run_step(board, s))
                 running.append(s)
             return True
@@ -193,7 +198,7 @@ def recover(board):
             board.emit(
                 num,
                 "alet",
-                "Связь с CLI потеряна. Проверь процессы и файлы перед повтором. Очередь на паузе.",
+                "Lost contact with the CLI. Queue paused. Check processes and files before retrying.",
                 "error",
             )
             board.set("paused", "1")

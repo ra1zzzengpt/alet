@@ -4,91 +4,85 @@
 
 **Agent tool from Let**
 
-Одна консоль для команды ИИ-агентов. Выбирайте модели, распределяйте задачи и следите за работой в общей ленте.
+Run a team of coding agents from one terminal. Pick models, split tasks, and follow the conversation.
 
 ![Linux](https://img.shields.io/badge/Linux-terminal-192032?style=flat-square&logo=linux&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-244363?style=flat-square&logo=python&logoColor=white)
 ![UI](https://img.shields.io/badge/TUI-mouse_%2B_keyboard-17665c?style=flat-square)
 
-[Установка](#install) · [Первая команда](#first-team) · [Управление](#controls) · [Руководство](docs/guide.md)
+[Install](#install) · [Build a team](#build-a-team) · [Controls](#controls) · [Full guide](docs/guide.md)
 
-![Демосессия alet: план, параллельные исполнители, контекст и итоговая проверка](docs/terminal.png)
+![A demo conversation in alet: a user request, a plan, two agent reports and a final review](docs/terminal.png)
 
 </div>
 
-`alet` объединяет уже установленные **Freehand, Codex, Claude Code, OpenCode и Antigravity**. Вход в аккаунт, доступ к файлам и выполнение команд остаются за родными CLI. Для DeepSeek API есть профиль Freehand, для локальных моделей Ollama — профиль OpenCode.
+`alet` coordinates **Freehand, Codex, Claude Code, OpenCode and Antigravity**. Each CLI handles its own sign-in, model calls, tools and permissions. You can also use the DeepSeek API through Freehand or local Ollama models through OpenCode.
 
-Один агент получает задачу напрямую. Если участников несколько, ведущий может составить план, раздать независимые шаги разным исполнителям и проверить их результат. В любой момент можно обратиться к одному агенту через `@имя`.
+With one agent, your request goes straight to that agent. With a team, the lead can answer directly or divide the work into steps, run independent steps in parallel and review the result. To bypass delegation, address an agent by name: `@dev check the failing tests`.
 
-<a id="install"></a>
-## Установка
+## Install
 
-**Linux · Bash · [uv](https://docs.astral.sh/uv/) или Python 3.11+ с `venv` и `pip`.**
+You need **Linux, Bash** and either [uv](https://docs.astral.sh/uv/) or **Python 3.11+ with venv and pip**.
 
-Склонируйте репозиторий или распакуйте ZIP из **Code → Download ZIP**. В папке с `install.sh` выполните:
+Clone this repository or extract **Code → Download ZIP**. From the directory containing `install.sh`, run:
 
 ```bash
 bash install.sh
 alet --demo
 ```
 
-В демо напишите любое поручение и нажмите **Enter**. Это фиксированный пример с имитацией работы и счётчиков. Аккаунты, ключи и установленные CLI для демо не нужны.
+In the demo, type any request and press **Enter**. The simulation runs locally with sample agents and context readings. It needs no accounts, keys or other CLIs.
 
-Установщик создаёт `.venv` и ссылку `~/.local/bin/alet` без `sudo`. Исходную папку нужно оставить на месте. Если команда не найдена, добавьте `export PATH="$HOME/.local/bin:$PATH"` в настройки своей оболочки. Для другого каталога команд используйте `ALET_BIN_DIR`.
+The installer creates `.venv` and a link in `~/.local/bin` without `sudo`. Keep the source directory in place. If your shell cannot find `alet`, add `export PATH="$HOME/.local/bin:$PATH"` to your shell configuration. Set `ALET_BIN_DIR` to choose another installation directory.
 
-<a id="first-team"></a>
-## Первая команда
+## Build a team
 
-Для реальной работы установите хотя бы один [поддерживаемый CLI](docs/guide.md#подключения). Откройте папку проекта и запустите:
+Install at least one [supported CLI](docs/guide.md#providers), then run `alet` in a project directory. Use `alet -c` instead to continue the most recently selected session.
 
-```bash
-alet          # начать с пустой командой
-alet -c       # вместо этого — продолжить последнюю сессию
-```
+1. Click **+ Agent** or type `/add`. Pick a CLI and model. If needed, use **Sign in** or `/login` to open the CLI's own login flow.
+2. The first agent becomes the lead. Add more agents or click an agent to clone it, assign a role or change its model.
+3. Describe an outcome. For example: “Add search to the dashboard. Split the API and UI work, then check both.”
 
-1. Нажмите **＋ Агент** или введите `/add`. Выберите CLI и модель. Если нужно войти, используйте **Войти** или `/login`. Если CLI уже авторизован, повторный вход не нужен.
-2. Первый участник становится ведущим. Добавьте других исполнителей. Нажмите на имя справа, чтобы сменить модель, настроить роль или сделать копию.
-3. Опишите результат, который хотите получить. Например: «Добавьте поиск по заметкам. Разделите интерфейс, API и тесты. Проверьте запуск и перечислите изменения».
-
-**Пример состава** — один ведущий и три исполнителя DeepSeek. Вводите по строке внутри alet:
+To build a team with Freehand and three DeepSeek workers, enter these lines inside alet:
 
 ```text
 /add freehand default
 /add deepseek default
 /clone deepseek 2
-/role deepseek3 Автотесты и граничные случаи
+/role deepseek3 Test the API and cover edge cases
 /save dev
 ```
 
-В новой сессии `/load dev` восстановит состав без старой переписки. Чтобы вернуться к разговору, откройте **Сессии**. Копии используют общую квоту своего провайдера.
+Use `/load dev` to reuse this team in a fresh session without copying its history. Open **Sessions** to return to a previous conversation. Clones share their provider account and quota.
 
-<a id="controls"></a>
-## Управление
+## Controls
 
-| Задача | Мышь | Клавиатура |
+| Action | Mouse | Keyboard |
 |---|---|---|
-| Собрать команду | **＋ Агент**, имя участника | `/add`, `/model`, `/clone`, `/remove` |
-| Найти команду или модель | Выбрать строку меню | `/`, поиск, `↑↓`, `Tab`, `Enter`, `Esc` |
-| Открыть задание | Нажать на номер справа | `F3`, `/show 1`, `/log 1` |
-| Переключить подробность | Нажать на действие или режим внизу | `F5` · сводка → действия → команды |
-| Проверить контекст | Карточка агента → размер окна | `F4`, `/context имя auto` |
-| Читать историю | Колесо над нужной панелью | `PgUp/Dn`, `Ctrl+Home/End` |
-| Выделить текст терминалом | Отключить захват мыши | `F6` · вернуть той же клавишей |
-| Выйти без остановки очереди | **Выход** | `Ctrl+D`, `/quit` |
+| Manage the team | **+ Agent** or an agent's name | `/add`, `/model`, `/clone`, `/remove` |
+| Find a command or model | Choose a menu item | `/`, type to filter, `↑↓`, `Tab`, `Enter`, `Esc` |
+| Inspect a job | Click its number | `F3`, `/show 1`, `/log 1` |
+| Change detail level | Click an activity or the footer mode | `F5` · Summary → Activity → Commands |
+| Inspect context | Click an agent → Set context display limit | `F4`, `/context name auto` |
+| Read history | Scroll over either panel | `PgUp/Dn`, `Ctrl+Home/End` |
+| Select text in the terminal | Disable mouse capture | `F6` to toggle |
+| Leave jobs running | Click **exit** | `Ctrl+D` or `/quit` |
 
-Шкала рядом с агентом показывает размер последнего входа относительно окна модели. `ctx` — текущий запуск, `last` — предыдущий, `≈` — оценка текста поручения, `?` — CLI не сообщил лимит. [Что и как измеряется →](docs/guide.md#мышь-и-контекст)
+Each participant has a color shared by their messages, `@mentions` and team entry. The **Plan**, **Report** and **Review** labels also work without color. Summary hides redundant start lines once results arrive.
+
+The context meter compares the last known input size with the model's context window. `ctx` means current run, `last` means previous run, `≈` marks a prompt-only estimate, and `?` means the limit is unknown. [How context is measured →](docs/guide.md#context-meters)
 
 > [!IMPORTANT]
-> Агенты работают с файлами проекта и могут передавать код своим провайдерам. alet не обходит разрешения CLI. Проверка пересечений в плане — не песочница. Сохраните изменения в Git перед запуском. История и команды хранятся локально в `var/` без шифрования. Не вводите секреты в чат.
+> Agents can edit project files and send code to their providers. alet does not bypass CLI permissions. Path scheduling is not a sandbox. Save a clean checkpoint before starting. Local history and commands are stored unencrypted in `var/`. Never put credentials in the chat.
 
-## Обновление и удаление
+## Update or uninstall
 
-В установке из Git: `git pull --ff-only`, затем `bash install.sh`. Для отключения команды: `bash install.sh --uninstall`. Ссылка удалится, а исходники, окружение и сессии останутся. Не удаляйте `var/`, если нужна история.
+For a Git checkout, run `git pull --ff-only` and then `bash install.sh`. To remove the command, run `bash install.sh --uninstall`. This keeps the checkout, environment and sessions. Back up `var/` before deleting the directory.
 
-## Для разработки
+## Development
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-[Руководство](docs/guide.md) · [Профили CLI](agents.toml) · [Установщик](install.sh)
+[User guide](docs/guide.md) · [CLI profiles](agents.toml) · [Installer](install.sh)

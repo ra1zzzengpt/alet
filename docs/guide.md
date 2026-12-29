@@ -1,115 +1,113 @@
-# Руководство по alet
+# alet user guide
 
-[← Установка и быстрый старт](../README.md)
+[← Installation and quick start](../README.md)
 
-Консоль для команды уже установленных CLI. Сама не реализует модель, инструменты или вход в аккаунт. Запускает CLI в папке проекта, распределяет работу и показывает общую ленту.
+## Starting a session
 
-## Быстрый старт
-
-```sh
+```bash
 cd ~/my-project
-alet                    # пустой состав и новая лента
-alet -c                 # продолжить последнюю выбранную сессию проекта
-alet -s 1               # открыть конкретную сессию
-alet -C ~/my-project -c     # указать папку явно
-alet --demo             # автономный пример с фиксированной командой
+alet                    # empty team and new chat
+alet -c                 # continue the last selected session
+alet -s 1               # select session 1
+alet -C ~/my-project -c # choose a directory explicitly
+alet --demo             # offline simulation with a fixed team
 ```
 
-Из домашнего каталога и каталога установки используется `project` из `agents.toml` (по умолчанию `.`). Из других каталогов используется текущий каталог. Для разных папок — разные очереди. Не открывайте пересекающиеся каталоги для одновременных правок.
+By default, the project is the current directory. From your home or installation directory, alet uses the `project` setting (default `.`). Each directory has a separate queue. Avoid running overlapping projects that edit the same files.
 
-1. Наберите `/`. Подсказки фильтруются по вводу, `↑↓` — выбрать, `Tab` — дополнить, `Enter` — выполнить, `Esc` — закрыть меню. `@` предлагает имена команды.
-2. Если в нужном CLI уже выполнен вход, сразу `/add` → источник → модель. Иначе `/login` → источник: alet передаёт терминал штатной программе. Вводите ключи только в её запросе, **не в чате**. Ничего не нужно вставлять в `agents.toml` из учётных данных.
-3. В списке моделей можно искать по части имени, выбрать `default` или вписать ID вручную. Первый агент становится ведущим. `/model` меняет модель у уже подключённого агента, `/models` позволяет посмотреть каталог и подготовить строку добавления. `default` возвращает настройку профиля, а если модель не задана — самого CLI.
-4. Один активный агент получает поручение напрямую. Если участников больше, ведущий отвечает сам либо распределяет подзадачи и проверяет результат. `@имя текст` — всегда один прямой вызов. Список инструментов и права на действия определяются родным CLI. Приглашения на подтверждение могут быть недоступны в фоновом режиме.
+Type `/` to browse commands or `@` to address an agent. Type to filter, `↑↓` to navigate, `Tab` to complete, `Enter` to select, and `Esc` to dismiss. Mouse users can click menu entries or **×**.
 
-Пример команды в консоли (по строке):
+## Providers
 
-```text
-/add freehand gpt-6-luna
-/add agy default
-/add deepseek default
-/clone deepseek 2
-/role deepseek3 Автотесты и проверка граничных случаев
-/save dev
-```
+Already signed in? Go straight to `/add`. Otherwise use `/login`, choose a provider and confirm the native sign-in command. Enter credentials only in the CLI's own prompt, never in the alet chat or profile file.
 
-В следующий раз — `alet`, затем `/load dev`. Для работы в старом чате — `alet -c` или `/sessions`. Пример замены модели: `/model freehand gpt-5.6-luna`. Модели зависят от доступа аккаунта и каталога.
-
-## Мышь и контекст
-
-Нажимайте на вкладки, пункты меню, имена агентов, номера задач и кнопки в строке ввода. В меню работает поиск по мере ввода. У верхней панели есть переключатель сессий и пауза проекта. Кнопка × закрывает меню. Прямое сообщение агенту и уточнение задания попадают сначала в строку ввода. Перед запуском входа в аккаунт интерфейс запрашивает подтверждение. Чтобы скопировать текст средствами терминала, нажмите `F6` и затем верните мышь той же клавишей.
-
-Справа — команда и задания. Прокрутка панели независимая. В окне уже 96 колонок те же агенты и их контекст доступны во вкладке **Команда** (`F4`). Нажмите на агента, чтобы написать ему, выбрать другую модель, сменить роль, клонировать или удалить его. Нажмите на задание, чтобы открыть его ленту или этапы. Для отмены или повтора в меню задачи подтвердите подготовленную команду клавишей Enter. Нажимайте на строки работы и инструментов либо `F5`, чтобы менять детализацию.
-
-| Индикатор | Значение |
-|---|---|
-| `ctx` | Последний размер входа в текущем запуске CLI. Данные обновляются по событиям, не посимвольно. |
-| `last` | Замер прошлого запуска, а не постоянно занятое окно: каждый шаг запускает новый процесс. |
-| `≈` | CLI ещё не сообщил счётчик. Грубая оценка только текста задания: байты UTF-8 / 4. Скрытые инструкции, ответы инструментов и накладные расходы не учитываются. |
-| `?` или `—` | Нет лимита или замера. Без лимита процент не вычисляется. |
-
-Freehand: счётчик последнего запроса и окно из метаданных запущенной сессии. OpenCode: вход шага с чтением и записью кеша. Claude: вход сообщения и кеш; окно может появиться только в конце. Antigravity: вход последнего шага с `usage`. Codex: `last_token_usage`, если доступно; общий счётчик за все вызовы не подменяет размер контекста. Размер окна может браться из каталога, события CLI или таблицы `context_windows` в `agents.toml`. В демо показатели имитируются.
-
-`/context имя 128000` задаёт лимит **только для отображения**; `/context имя auto` возвращает автоопределение. Это не меняет лимит модели или тариф. Смена модели сбрасывает ручную настройку. Показатель не является счётом расхода токенов.
-
-## Подключения
-
-| Профиль | Вход через `/login` | Откуда модели |
+| Source | Native sign-in | Model picker |
 |---|---|---|
-| `freehand` | `freehand login chatgpt` | `freehand models`, провайдер и настройки Freehand |
-| `codex` | `codex login` | видимые ID из локального `models_cache.json` или ручной ID |
-| `agy` | `agy login` | `agy models`, аккаунт Antigravity |
-| `claude` | `claude auth login` | алиасы `sonnet`, `opus`, `haiku` или ID Claude Code |
-| `opencode` | `opencode auth login` | `opencode models`, ID вида `provider/model` |
-| `deepseek` | как OpenCode | профиль с `opencode/deepseek-v4.1-flash-free` по умолчанию, поиск по DeepSeek в каталоге OpenCode |
-| `deepseek-api` | `freehand login deepseek` либо переменная `DEEPSEEK_API_KEY` | Freehand с OpenAI-совместимым API DeepSeek, варианты из `agents.toml` либо ручной ID |
-| `ollama` | не нужен | модели `ollama/…` из конфигурации OpenCode; нужен работающий Ollama |
+| `freehand` | `freehand login chatgpt` | `freehand models` for the configured provider |
+| `codex` | `codex login` | Visible IDs in the local `models_cache.json`, or a custom ID |
+| `agy` | `agy login` | `agy models`, using the Antigravity account |
+| `claude` | `claude auth login` | `sonnet`, `opus`, `haiku` or a Claude Code model ID |
+| `opencode` | `opencode auth login` | `opencode models`, IDs in `provider/model` format |
+| `deepseek` | Same as OpenCode | Defaults to `opencode/deepseek-v4.1-flash-free`; filters the OpenCode list for DeepSeek |
+| `deepseek-api` | `freehand login deepseek` or `DEEPSEEK_API_KEY` | Freehand using DeepSeek's OpenAI-compatible API; preset or custom model ID |
+| `ollama` | None | `ollama/…` entries in OpenCode; requires a running Ollama service and OpenCode configuration |
 
-Подключение не запускает платную задачу. Каталог CLI может обратиться к своему сервису. «Готов» означает наличие исполняемой программы, не наличие квоты или подтверждённого доступа. При выполнении задачи действуют тарифы провайдеров. Копии используют отдельные процессы, но тот же аккаунт, квоту и настройки CLI. `/login` может сменить учётную запись в самом CLI. Нет собственного менеджера паролей или токенов. Удаление агента не разлогинивает CLI.
+Adding a profile does not submit a task. A model listing may contact the provider. **Ready** means alet found an enabled CLI, not that sign-in, quota or write access have been verified. Clones run in separate processes but share the same CLI configuration, account and quota. Signing in may change the account used by the CLI outside alet. Removing an agent does not sign you out.
 
-## Управление
+The model picker accepts partial searches and manual IDs. `default` uses the profile's model, falling back to the CLI's own default. `/models` lets you browse a catalog and prepare an `/add` command. `/model` updates an existing member without changing global CLI settings.
 
-| Команда | Действие |
+## Reading the chat
+
+Your requests use a blue diamond. A colored dot and a vertical line connect an agent's name and message. The same color appears in mentions and the team list. Names, job numbers and labels remain visible without color. Colors stay assigned in a session when someone leaves; the palette repeats after twelve speakers.
+
+- **Summary** shows requests, active steps, reports, replies, notes, errors and completion messages. When a step finishes, its result replaces the start line in this view.
+- **Activity** also shows starts, public progress text and tool descriptions when the CLI provides them.
+- **Commands** adds command lines reported by tools. Private reasoning and raw tool outputs are not displayed.
+
+Click an activity or the current mode in the footer, or press `F5`, to switch views. Click the speaker header of a message to open its job menu. Use `/log N` to focus on one job and `/log` for the full conversation. Scroll up to pause following new messages. `Ctrl+End` returns to the latest message.
+
+The team sidebar scrolls independently. In terminals narrower than 96 columns, open **Team** (`F4`) for agent details. `F6` toggles mouse capture for copying text with your terminal. `F1` opens help, `F2` opens chat, `F3` shows jobs. `Ctrl+C` clears the input, not the running job. `Ctrl+D` or `/quit` disconnects the UI without stopping the project queue.
+
+## Context meters
+
+| Indicator | Meaning |
 |---|---|
-| `/add источник [ID или default] [имя]` | Например `/add freehand default architect` или просто `/add` с мастером |
-| `/clone имя [N]` | Добавить N независимых копий с той же моделью и ролью (по умолчанию одну) |
-| `/team`, `/lead имя`, `/role имя описание` | Состав, смена ведущего, специализация |
-| `/off имя`, `/on имя`, `/remove имя`, `/clear` | Отключить, включить, убрать агента, убрать всех без удаления истории |
-| `/save имя`, `/load имя`, `/presets` | Сохранить или заменить состав в проекте, список составов |
-| `/new [название]`, `/sessions`, `/switch N` | Пустая сессия, выбор истории, переход по номеру |
-| `/jobs`, `/show N`, `/log [N]` | Задания, этапы, лента задания или вся сессия |
-| `/note N текст` | Уточнить задачу. Следующие шаги получат сообщение; активный процесс — если сам прочитает `alet inbox` |
-| `/pause`, `/resume` | Пауза запуска новых шагов **всего проекта** / продолжить; уже начатые шаги не останавливаются |
-| `/cancel N` | Прервать локальные группы процессов задания без отката файлов и без гарантии отмены удалённых операций |
-| `/retry N [агент]` | Повторить неудачные шаги, при желании другим агентом |
-| `/accept N агент` | Принять результат неудачного рабочего шага после ручной проверки файлов и продолжить без повторной записи |
-| `/sources`, `/config`, `/help` | Подключения, пути, справка |
+| `ctx` | Last input size reported for the current run. Updated on events, not continuously. |
+| `last` | A previous run's reading. Each step starts a new process. |
+| `≈` | Rough estimate of the initial prompt only: UTF-8 bytes divided by four. Excludes hidden instructions, tool results and protocol overhead. |
+| `?` or `—` | Unknown limit or missing reading. No percentage is shown without a limit. |
 
-Изменения состава и моделей для текущей сессии возможны, когда нет незавершённых активных или ожидающих заданий. Можно открыть `/new` и собирать следующую команду. Имена агентов и составов: латинские строчные буквы, цифры, `_`, `-`, первая буква обязательна. Сохранение заменяет одноимённый состав. В разных сессиях отдельные сообщения, команды и контекст. Нумерация заданий и очередь общие для папки.
+Freehand uses the last request count from the launched session's metadata. OpenCode counts step input plus cache reads and writes. Claude reports message input and cache usage, sometimes providing the window only at the end. Antigravity reports input on steps with `usage`. Codex uses `last_token_usage` when available. A cumulative billing total is not a context reading.
 
-**Клавиши:** `F1` справка, `F2` лента, `F3` задания, `F4` команда. `F5` циклически переключает сводку → действия с публичными описаниями → действия с командами, если CLI их передал. Колесо и `PgUp/Dn` листают, `Ctrl+↑/↓` по строке, `Ctrl+Home/End` в начало/конец. `F6` отдаёт мышь терминалу для выделения текста. `Ctrl+C` очистить строку, `Ctrl+D` или `/quit` закрыть UI без остановки фоновой очереди.
+The limit comes from CLI events, a local model catalog or `context_windows` in `agents.toml`. Use `/context name 128000` to override the **display** limit or `/context name auto` to reset it. Changing models clears the manual limit. This setting does not affect a model's actual window or pricing. Demo readings are simulated.
 
-## Из shell и устройство работы
+## Command reference
 
-```sh
+| Command | Action |
+|---|---|
+| `/add source [model or default] [name]` | Example: `/add freehand default architect`. Use `/add` for a guided picker. |
+| `/clone name [N]` | Add N copies with the same model and role. Defaults to one. |
+| `/team`, `/lead name`, `/role name description` | Inspect members, change the lead or specialize an agent. |
+| `/off name`, `/on name`, `/remove name`, `/clear` | Disable, enable, remove one agent or clear the team without deleting messages. |
+| `/save name`, `/load name`, `/presets` | Save, replace or list team presets for the project. |
+| `/new [title]`, `/sessions`, `/switch N` | Start a session, browse history or open a session by number. |
+| `/jobs`, `/show N`, `/log [N]` | List jobs, inspect stages or open a job or session feed. |
+| `/note N text` | Add instructions to subsequent steps. Active agents only see notes if they check `alet inbox`. |
+| `/pause`, `/resume` | Stop or resume launching steps for the **whole project**. Active steps keep running. |
+| `/cancel N` | Stop local process groups. Does not revert files or guarantee cancellation of remote work. |
+| `/retry N [agent]` | Repeat failed steps, optionally with a different agent. |
+| `/accept N agent` | After manually checking the files, accept one failed work step and continue without rerunning it. |
+| `/sources`, `/config`, `/help` | Show available profiles, file locations or help. |
+
+Edit a team or change models while the session has no running or queued work. To prepare another team while a job runs, use `/new`. Names must start with a lowercase ASCII letter and may include lowercase letters, digits, `_` and `-`. Saving a preset replaces any preset of the same name. Sessions have separate teams, messages and prompt history. Job numbers and scheduling are shared across the project.
+
+## Shell commands
+
+```bash
 alet sessions
 alet -s 2 team
 alet new analysis
 alet add freehand default
 alet models freehand
-alet send '@freehand Проверь документацию без изменений'
+alet send '@freehand Review the documentation without making changes'
 alet jobs
 alet log 1
 ```
 
-Команды shell без `-s` работают с последней выбранной в проекте сессией. `-s` также выбирает её текущей. При нескольких окнах указывайте номер явно. Один диспетчер по проекту, SQLite в `var/<id>/board.sqlite` внутри установки, диагностический лог рядом. Закрытие окна не завершает работу. После сбоя проверьте процессы и файлы перед `/resume` и `/retry`: неопределённые правки не переигрываются автоматически. Автозапуска при перезагрузке компьютера нет.
+Without `-s`, shell commands use the project's last selected session. `-s` also changes that selection. Specify the number explicitly if you use several windows.
 
-Выполняется одно поручение за раз. Ведущий может назначить до 8 шагов в плане, затем интеграцию. В одном этапе до 5 одновременных исполнителей, тайм-аут 1800 секунд на шаг. Значения меняются в `agents.toml`. Пересечения **заявленных** путей записи и повторное использование одного имени сериализуются. Это не файловая песочница. Сохраняйте исходное состояние Git, работайте в доверенных папках и проверяйте отчёты. Контекст — текущая задача, краткая история последних четырёх завершённых поручений сессии, отчёты, уточнения и `alet say`/`alet inbox`. Это новые запуски CLI, не перехват открытых интерактивных чатов.
+## Execution and storage
 
-Отдельные участники могут получать код проекта и сообщения этой сессии. История, включая команды инструментов, хранится локально незашифрованной независимо от режима F5. Часть типичных секретов в командах маскируется, но это не гарантия. У некоторых CLI текст задания виден в аргументах процессов; инструменты могут сохранять и свою историю.
+A background dispatcher runs one job at a time per project. By default, the lead can schedule up to eight work steps before final review. Up to five independent agents can run at once within a stage. Each step has a 1,800-second timeout. Adjust these settings in `agents.toml`. Steps with overlapping declared write paths or the same agent name run sequentially.
 
-## Расширение каталога
+This scheduling does **not** isolate files. Work in trusted directories, keep a Git checkpoint and verify the reports. Tools run with their native permissions. Interactive approvals may be unavailable in background mode. Agents get new CLI processes, not control of existing interactive chats. Prompts include the current job, brief context from the last four completed jobs in the session, notes, reports and team messages. Agents can use `alet say` and `alet inbox`.
 
-Linux, Python 3.11+, `uv`, нужные CLI в PATH. Профили добавляются в `agents.toml`: `cmd` — массив аргументов без shell, задание заменяет `{prompt}` либо передаётся по stdin. `format` — `text`, `freehand`, `agy`, `stream`, `opencode` или `codex`. Профили — доверенная конфигурация исполняемых команд.
+Each project has a database at `var/<id>/board.sqlite` and a `worker.log` file next to it. Closing the terminal leaves the dispatcher running; rebooting the machine does not automatically restart it. After an interruption, inspect running processes and files before using `/resume` or `/retry`. Uncertain writes are not replayed automatically.
 
-Файл `agents.local.toml` в корне установки не попадает в Git. Его значения заменяют одноимённые ключи верхнего уровня. Например, для изменения количества параллельных исполнителей достаточно `parallel = 3`. Если меняете таблицу `agents`, скопируйте в неё все нужные профили. Глобальный каталог читается заново при следующем запуске.
+Agents may share code and messages with their providers. Logs and history, including commands, are unencrypted regardless of the visible detail level. alet masks some common inline credentials but cannot guarantee redaction. Some CLIs expose prompts in process arguments or retain their own history. Keep credentials out of the conversation.
+
+## Custom profiles
+
+`agents.toml` is trusted configuration. Each `cmd` is an argument array, not a shell string. The task replaces `{prompt}` or goes to standard input when that placeholder is absent. Supported output formats: `text`, `freehand`, `agy`, `stream`, `opencode`, `codex`.
+
+`agents.local.toml` in the installation directory is ignored by Git. It overrides complete top-level keys, so a line like `parallel = 3` changes concurrency. If overriding the `agents` table, include every profile you want to keep. Restart alet after editing configuration.
