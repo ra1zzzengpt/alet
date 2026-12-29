@@ -12,28 +12,32 @@ Run a team of coding agents from one terminal. Pick models, split tasks, and fol
 
 [Install](#install) · [Build a team](#build-a-team) · [Controls](#controls) · [Full guide](docs/guide.md)
 
-![A demo conversation in alet: a user request, a plan, two agent reports and a final review](docs/terminal.png)
-
 </div>
+
+## Install
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/ra1zzzengpt/alet/master/install.sh | sh
+```
+
+Run `alet` in a project, or try `alet --demo` without accounts, API keys or model calls. Run the same install command again to update.
+
+**Requirements:** Linux, Bash, Git, curl and either [uv](https://docs.astral.sh/uv/) or Python 3.11+ with `venv` and `pip`. No `sudo` or shell configuration changes.
+
+<details>
+<summary>Install paths, PATH setup and manual installation</summary>
+
+The installer checks out `master` into `${XDG_DATA_HOME:-$HOME/.local/share}/alet`, creates a private `.venv` there and links `~/.local/bin/alet`. Set `ALET_INSTALL_DIR` or `ALET_BIN_DIR` on the `sh` side of the pipe to override these paths. If your shell cannot find `alet`, add `export PATH="$HOME/.local/bin:$PATH"` to your shell configuration.
+
+Prefer to inspect the script first? Clone the repository or extract the GitHub ZIP and run `sh install.sh` from the directory containing the [installer](install.sh). Keep that directory in place: the command links to it.
+
+</details>
+
+![A demo conversation in alet: a user request, a plan, two agent reports and a final review](docs/terminal.png)
 
 `alet` coordinates **Freehand, Codex, Claude Code, OpenCode and Antigravity**. Each CLI handles its own sign-in, model calls, tools and permissions. You can also use the DeepSeek API through Freehand or local Ollama models through OpenCode.
 
 With one agent, your request goes straight to that agent. With a team, the lead can answer directly or divide the work into steps, run independent steps in parallel and review the result. To bypass delegation, address an agent by name: `@dev check the failing tests`.
-
-## Install
-
-You need **Linux, Bash** and either [uv](https://docs.astral.sh/uv/) or **Python 3.11+ with venv and pip**.
-
-Clone this repository or extract **Code → Download ZIP**. From the directory containing `install.sh`, run:
-
-```bash
-bash install.sh
-alet --demo
-```
-
-In the demo, type any request and press **Enter**. The simulation runs locally with sample agents and context readings. It needs no accounts, keys or other CLIs.
-
-The installer creates `.venv` and a link in `~/.local/bin` without `sudo`. Keep the source directory in place. If your shell cannot find `alet`, add `export PATH="$HOME/.local/bin:$PATH"` to your shell configuration. Set `ALET_BIN_DIR` to choose another installation directory.
 
 ## Build a team
 
@@ -77,7 +81,15 @@ The context meter compares the last known input size with the model's context wi
 
 ## Update or uninstall
 
-For a Git checkout, run `git pull --ff-only` and then `bash install.sh`. To remove the command, run `bash install.sh --uninstall`. This keeps the checkout, environment and sessions. Back up `var/` before deleting the directory.
+To update a one-line installation, rerun the [install command](#install). For a manual Git checkout, run `git pull --ff-only` and then `sh install.sh` in the checkout.
+
+To remove the command after a default one-line installation:
+
+```sh
+sh "${XDG_DATA_HOME:-$HOME/.local/share}/alet/install.sh" --uninstall
+```
+
+For a manual install, run `sh install.sh --uninstall` from the checkout instead. This keeps the checkout, environment and sessions. Back up `var/` before deleting the directory.
 
 ## Development
 
