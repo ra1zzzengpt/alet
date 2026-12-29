@@ -175,5 +175,5 @@ def bar(board, spec, sample, live=False):
     meter = "━" * ticks + "┄" * (6 - ticks)
     pct = "<1%" if ratio < 0.01 else f"{ratio:.0%}"
     return (
-        "red" if ratio >= 0.90 else "amber" if ratio >= 0.70 else "cyan"
+        "alert" if ratio >= 0.90 else "focus" if ratio >= 0.70 else "accent"
     ), f"{meter} {prefix}{pct}  {label} {amount}"

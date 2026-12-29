@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">alet — a split A framing a terminal prompt</title>
+  <rect x="1" y="1" width="126" height="126" rx="27" fill="#101010" stroke="#383838" stroke-width="2"/>
+  <path fill="#fafafa" d="M11 103 54 22H76L33 103Z"/>
+  <path fill="#bdbdbd" d="M80 31 118 103H96L69 52Z"/>
+  <path fill="none" stroke="#fafafa" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter" d="m54 81 9 9-9 9m15 0h11"/>
+</svg>

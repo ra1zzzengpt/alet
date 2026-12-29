@@ -1,14 +1,14 @@
 <div align="center">
 
-# ◢ alet
+<img src="docs/brand/alet.svg" width="324" alt="alet" />
 
 **Agent tool from Let**
 
 Run a team of coding agents from one terminal. Pick models, split tasks, and follow the conversation.
 
-![Linux](https://img.shields.io/badge/Linux-terminal-192032?style=flat-square&logo=linux&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.11%2B-244363?style=flat-square&logo=python&logoColor=white)
-![UI](https://img.shields.io/badge/TUI-mouse_%2B_keyboard-17665c?style=flat-square)
+![Linux](https://img.shields.io/badge/Linux-terminal-232323?style=flat-square&logo=linux&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11%2B-353535?style=flat-square&logo=python&logoColor=white)
+![UI](https://img.shields.io/badge/TUI-mouse_%2B_keyboard-494949?style=flat-square)
 
 [Install](#install) · [Build a team](#build-a-team) · [Controls](#controls) · [Full guide](docs/guide.md)
 
@@ -68,7 +68,7 @@ Use `/load dev` to reuse this team in a fresh session without copying its histor
 | Select text in the terminal | Disable mouse capture | `F6` to toggle |
 | Leave jobs running | Click **exit** | `Ctrl+D` or `/quit` |
 
-Each participant has a color shared by their messages, `@mentions` and team entry. The **Plan**, **Report** and **Review** labels also work without color. Summary hides redundant start lines once results arrive.
+The monochrome interface uses a consistent symbol for each agent in chat and in the team list. Look for **◆** next to your requests and **Plan**, **Report** or **Review** next to replies. Summary hides redundant start lines once results arrive.
 
 The context meter compares the last known input size with the model's context window. `ctx` means current run, `last` means previous run, `≈` marks a prompt-only estimate, and `?` means the limit is unknown. [How context is measured →](docs/guide.md#context-meters)
 

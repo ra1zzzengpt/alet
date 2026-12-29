@@ -105,10 +105,12 @@ class ContextAndMouse(unittest.TestCase):
                 login.assert_not_called()
             self.assertEqual(ui.editor.text, "draft")
 
-    def test_speakers_and_mentions_keep_their_colors(self):
+    def test_speakers_keep_their_styles_and_symbols(self):
         command(self.b, "clone", "freehand 2")
         with create_app_session(input=DummyInput(), output=DummyOutput()):
             ui = Console(self.b)
+            symbols = ui.speaker_marks.copy()
+            self.assertEqual(len(set(symbols.values())), 3)
             before = ui.speaker_styles.copy()
             self.assertEqual(len(set(before.values())), 3)
             first = ui.speaker("freehand")
@@ -118,6 +120,7 @@ class ContextAndMouse(unittest.TestCase):
             ui.sync_speakers()
             for k, v in before.items():
                 self.assertEqual(ui.speaker(k), v)
+                self.assertEqual(ui.mark(k), symbols[k])
             self.assertNotIn(ui.speaker("helper"), before.values())
             members = ui.agent_rows(60)
             self.assertIn(
@@ -154,3 +157,13 @@ class ContextAndMouse(unittest.TestCase):
                 self.assertIn(label, text)
             self.assertNotIn("**", text)
             self.assertIn(("class:code", "make test"), [item for row in rows for item in row])
+
+    def test_theme_is_monochrome(self):
+        import re
+
+        from app.console import THEME
+
+        for style in THEME.values():
+            for rgb in re.findall(r"#[a-fA-F0-9]{6}", style):
+                self.assertEqual(rgb[1:3], rgb[3:5])
+                self.assertEqual(rgb[3:5], rgb[5:7])

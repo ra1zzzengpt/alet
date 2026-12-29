@@ -169,12 +169,12 @@ class Menus:
             title += "  ·  loading models…"
         count = f"{idx + 1}/{len(opts)}" if opts else "—"
         rows = [
-            button("amber", "  ×  ", self.cancel_menu),
-            ("class:cyan", f"{title}   "),
+            button("focus", "  ×  ", self.cancel_menu),
+            ("class:accent", f"{title}   "),
             ("class:dim", f"{count}   ↑↓  Enter  Esc"),
         ]
         if not opts:
-            rows.append(("class:amber", "\n    No matches"))
+            rows.append(("class:focus", "\n    No matches"))
         col = min(max(15, max((len(k) + 2 for k, _ in opts[start : start + n]), default=0)), 56)
         for i, (k, v) in enumerate(opts[start : start + n], start):
             chosen = i == idx

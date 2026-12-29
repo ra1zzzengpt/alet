@@ -9,23 +9,10 @@ from .clicks import Row
 from .control import stamp
 from .store import clip
 
-# High-contrast accents on both the main and sidebar backgrounds. A name and a
-# shape always accompany color, including on monochrome terminals.
-ACCENTS = (
-    "#65e2bd",
-    "#ffc178",
-    "#d7a4ff",
-    "#79d9ff",
-    "#ff9ec2",
-    "#bbdf74",
-    "#ff9c79",
-    "#9cb0ff",
-    "#eddd76",
-    "#6ad9df",
-    "#edb7a3",
-    "#bacdd7",
-)
-SPEAKER_STYLES = {f"actor{i}": f"{color} bold" for i, color in enumerate(ACCENTS)}
+# Identify speakers by shape as well as tone, even on low-color terminals.
+MARKS = ("●", "▲", "■", "◇", "✦", "◎", "▶", "◈", "○", "△", "□", "▽")
+TONES = ("#fafafa", "#b6b6b6", "#dedede", "#c8c8c8")
+SPEAKER_STYLES = {f"actor{i}": f"{TONES[i % len(TONES)]} bold" for i in range(len(MARKS))}
 
 
 def part(style, text):
@@ -48,7 +35,12 @@ def fit(text, width):
 class Chat:
     def sync_speakers(self):
         names = self.b.speakers()
-        self.speaker_styles = {name: f"actor{i % len(ACCENTS)}" for i, name in enumerate(names)}
+        self.speaker_styles = {name: f"actor{i % len(MARKS)}" for i, name in enumerate(names)}
+
+        self.speaker_marks = {name: MARKS[i % len(MARKS)] for i, name in enumerate(names)}
+
+    def mark(self, name):
+        return self.speaker_marks.get(name, "·")
 
     def speaker(self, name):
         return self.speaker_styles.get(name, "title")
@@ -81,7 +73,7 @@ class Chat:
             return [Row([part("dim", f"  {mark}  " + fit(summary, width - 6))], action)]
         if kind in ("start", "tool", "progress"):
             mark = {"start": "▸", "tool": "↳", "progress": "·"}[kind]
-            label = f"    {mark} {clip(name, 18)}  "
+            label = f"    {self.mark(name)} {clip(name, 18)}  {mark} "
             style = "activity" if kind == "start" else "dim"
             text = body.removeprefix("↳ ")
             rows = [
@@ -102,7 +94,7 @@ class Chat:
 
         phase = e["phase"]
         if kind == "error":
-            label = "Error"
+            label = "! Error "
         elif kind == "note":
             label = "Note"
         elif kind == "request":
@@ -114,13 +106,13 @@ class Chat:
             body = body.removeprefix("Plan:\n")
         else:
             label = {"work": "Report", "review": "Review", "direct": "Reply"}.get(phase, "Reply")
-        mark = "◆" if owner else "!" if kind == "error" else "●"
+        mark = "◆" if owner else self.mark(name)
         heading = f"  {mark} {clip(name, 24)}"
         meta = f"#{job}   " if job else ""
         meta += stamp(e["ts"])
         label = "   " + label
         gap = width - get_cwidth(heading + label + meta) - 2
-        header = [part(accent, heading), part("red" if kind == "error" else "dim", label)]
+        header = [part(accent, heading), part("alert" if kind == "error" else "dim", label)]
         if gap >= 2:
             header.append(part("muted", " " * gap + meta))
         rows = [[], Row(header, action)]

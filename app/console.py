@@ -21,31 +21,31 @@ from .menus import Menus
 from .panels import Panels
 from .store import clip
 
-STYLE = Style.from_dict(
-    {
-        **SPEAKER_STYLES,
-        "": "bg:#101117 #e1e6f0",
-        "request": "#e5edff bold",
-        "activity": "#b0bace",
-        "muted": "#8993ac",
-        "errorbody": "#ffb1b8",
-        "bar": "bg:#191c27 #d5daeb",
-        "brand": "bg:#b9c9ff #13203e bold",
-        "dim": "#929bb5",
-        "user": "#86b4ff bold",
-        "cyan": "#7edccc bold",
-        "amber": "#f6c982",
-        "red": "#ff9199 bold",
-        "input": "bg:#191c27 #f1f3fc",
-        "side": "bg:#151822",
-        "split": "#434e68",
-        "title": "#dce4ff bold",
-        "chosen": "bg:#374263 #ffffff bold",
-        "tab": "bg:#28334e #c7d7ff bold",
-        "code": "#a6d9fc",
-        "footer": "bg:#151822 #a7b3cd",
-    }
-)
+# Use only the neutral ramp, including selected rows, warnings and inline code.
+THEME = {
+    **SPEAKER_STYLES,
+    "": "bg:#101010 #e0e0e0",
+    "request": "#fafafa bold",
+    "activity": "#c2c2c2",
+    "muted": "#949494",
+    "errorbody": "#ffffff",
+    "bar": "bg:#1c1c1c #dfdfdf",
+    "brand": "bg:#f4f4f4 #101010 bold",
+    "dim": "#a4a4a4",
+    "user": "#ffffff bold",
+    "accent": "#eeeeee bold",
+    "focus": "#ffffff bold underline",
+    "alert": "bg:#eeeeee #121212 bold",
+    "input": "bg:#1c1c1c #fafafa",
+    "side": "bg:#161616",
+    "split": "#535353",
+    "title": "#f6f6f6 bold",
+    "chosen": "bg:#e4e4e4 #161616 bold",
+    "tab": "bg:#353535 #ffffff bold",
+    "code": "bg:#262626 #f0f0f0",
+    "footer": "bg:#171717 #b2b2b2",
+}
+STYLE = Style.from_dict(THEME)
 
 
 @lru_cache(maxsize=256)
@@ -115,7 +115,7 @@ class Console(Panels, Menus):
             height=1,
             wrap_lines=False,
             style="class:input",
-            prompt=[part("cyan", "  ❯ ")],
+            prompt=[part("accent", "  ❯ ")],
             accept_handler=self.submit,
         )
         self.editor.buffer.on_text_changed += self._clear_notice
@@ -171,7 +171,7 @@ class Console(Panels, Menus):
     def send_button(self):
         return [
             button(
-                "cyan",
+                "accent",
                 "  ↵ Select  " if self.menu else "  ↵ Send  ",
                 self.editor.buffer.validate_and_handle,
             )
@@ -222,7 +222,7 @@ class Console(Panels, Menus):
                     add(line)
         elif self.page != "log":
             for line in command(self.b, self.page).splitlines():
-                add(line, "cyan" if line.isupper() else "")
+                add(line, "accent" if line.isupper() else "")
         else:
             anchor_id = self.anchor[0] if self.anchor is not None else None
             events = self.b.event_window(self.job, anchor_id, height + abs(self.scroll) + 1, self.level)
@@ -268,15 +268,15 @@ class Console(Panels, Menus):
 
     def status(self):
         if self.notice and time.monotonic() < self.notice_end:
-            return [part("amber", "  " + self.notice)]
+            return [part("focus", "  " + self.notice)]
         if self.menu:
             return [part("dim", "  Type to filter · Enter to select · Esc to close")]
         if self.b.stalled():
-            return [part("red", "  Worker not responding · check processes, then /resume")]
+            return [part("alert", "  Worker not responding · check processes, then /resume")]
         if self.anchor is not None:
-            return [part("amber", "  ↑ Reading history · Ctrl+End to follow new messages")]
+            return [part("focus", "  ↑ Reading history · Ctrl+End to follow new messages")]
         if self.scroll:
-            return [part("amber", "  ↕ scrolling · Ctrl+Home to jump to the top")]
+            return [part("focus", "  ↕ scrolling · Ctrl+Home to jump to the top")]
         return [
             part("split", "  ── "),
             part(

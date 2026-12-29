@@ -38,7 +38,7 @@ The model picker accepts partial searches and manual IDs. `default` uses the pro
 
 ## Reading the chat
 
-Your requests use a blue diamond. A colored dot and a vertical line connect an agent's name and message. The same color appears in mentions and the team list. Names, job numbers and labels remain visible without color. Colors stay assigned in a session when someone leaves; the palette repeats after twelve speakers.
+Your requests start with **◆**. Each agent has a symbol such as **●**, **▲** or **■** in both the chat and team list. Symbols stay assigned when someone leaves a session, and repeat after twelve speakers. Names and `@mentions` use the same shade of gray. A vertical rule connects the header to its message. Inverted labels flag errors without relying on color.
 
 - **Summary** shows requests, active steps, reports, replies, notes, errors and completion messages. When a step finishes, its result replaces the start line in this view.
 - **Activity** also shows starts, public progress text and tool descriptions when the CLI provides them.

@@ -20,20 +20,29 @@ class Panels(Chat):
         paused = b.paused
         cols = self.app.output.get_size().columns
         return [
-            button("brand", "  ◢ alet  " if not b.demo else "  ◢ DEMO  ", lambda: self.navigate("log")),
+            button(
+                "brand",
+                "  >_ alet  " if not b.demo else "  >_ alet / demo  ",
+                lambda: self.navigate("log"),
+            ),
             part("title", "  " + clip(clean(b.project.name), 18)),
             part("split", " / "),
             button(
-                "cyan",
+                "accent",
                 clip(clean(session["title"]), 22 if cols >= 90 else 12) + " ▾ ",
                 lambda: self.click_command("sessions"),
             ),
             button(
-                "amber" if paused else "dim",
+                "focus" if paused else "dim",
                 "   ▶ Resume  " if paused else "   Ⅱ Pause  ",
                 lambda: self.click_command("resume" if paused else "pause"),
             ),
-            part("dim", f"  {running} running · {pending} queued"),
+            part(
+                "dim",
+                f"  {running} running · {pending} queued"
+                if cols >= 84
+                else f"  {running} run / {pending} wait",
+            ),
         ]
 
     def tabs(self):
@@ -43,17 +52,18 @@ class Panels(Chat):
             for key, title in items
         ]
         parts += [
-            button("cyan", "  + Agent  ", partial(self.click_command, "add")),
+            button("accent", "  + Agent  ", partial(self.click_command, "add")),
             button("dim", " Sessions ▾  ", partial(self.click_command, "sessions")),
             button("dim", " Sign in  ", partial(self.click_command, "login")),
         ]
         if self.job:
-            parts.append(button("amber", f"  #{self.job} × ", partial(self.navigate, "log")))
+            parts.append(button("focus", f"  #{self.job} × ", partial(self.navigate, "log")))
         return parts
 
     def agent_rows(self, width, full=False):
         self.sync_speakers()
         agents = self.b.agents
+        lead = self.b.lead
         observations = samples(self.b)
         busy = {
             t["agent"]: t
@@ -66,7 +76,7 @@ class Panels(Chat):
                 [
                     part("title", "  TEAM  "),
                     part("dim", str(len(agents))),
-                    part("cyan", "     + Add"),
+                    part("accent", "     + Add"),
                 ],
                 partial(self.click_command, "add"),
             )
@@ -79,13 +89,15 @@ class Panels(Chat):
             if task:
                 seconds = max(0, int(time.time() - task["started"]))
                 state = f"{PHASES[task['phase']]} {seconds // 60}:{seconds % 60:02}"
-            mark = "◆" if name == self.b.lead else "●" if task else "·"
-            color = self.speaker(name) if state == "ready" or task else "dim"
+            mark = self.mark(name)
+            if name == lead and not task and state == "ready":
+                state = "lead"
+            color = self.speaker(name) if state in ("lead", "ready") or task else "dim"
             rows.append(
                 Row(
                     [
                         part(color, f"  {mark} {clip(name, 13):<14}"),
-                        part("amber" if task else "dim", state),
+                        part("focus" if task else "dim", state),
                     ],
                     action,
                 )
@@ -112,7 +124,7 @@ class Panels(Chat):
         )
         for j in jobs:
             state = j["state"]
-            color = {"failed": "red", "running": "amber", "done": "cyan"}.get(state, "dim")
+            color = {"failed": "alert", "running": "focus", "done": "accent"}.get(state, "dim")
             action = partial(self.job_menu, j["id"])
             rows.extend(
                 [
@@ -127,17 +139,35 @@ class Panels(Chat):
 
     def welcome(self, width):
         b = self.b
-        rows = [
-            [],
-            [
-                part("cyan", "    ▄██▄    "),
-                part("title", "alet  "),
-                part("dim", "/  Agent tool from Let"),
-            ],
-            [part("cyan", "   ██  ██   "), part("dim", clip(str(b.project), max(10, width - 14)))],
-            [part("cyan", "  ██▀▀▀▀██  "), part("user", "◆ " + b.lead if b.lead else "New team")],
-            [],
-        ]
+        # A split peak and the >_ prompt mirror the vector mark without images or special fonts.
+        rows = [[]]
+        if width >= 51 and self.height >= 15:
+            mark = (
+                ("      ◢██◤", ""),
+                ("     ◢██◤ ", "◣"),
+                ("    ◢██◤ ", "◥█◣"),
+                ("   ◢██◤   ", "◥█◣"),
+                ("  ◢██◤  >_ ", "◥█◣"),
+            )
+            lettering = (
+                "        ██            ██",
+                " ▄███▄█ ██  ▄███▄   ▄▄██▄▄",
+                "██   ██ ██ ██▄▄▄██    ██",
+                "██   ██ ██ ██         ██",
+                " ▀▀▀▀ ▀ ▀▀  ▀▀▀▀▀     ▀▀▀▀",
+            )
+            for (left, right), word in zip(mark, lettering):
+                rows.append(
+                    [
+                        part("title", left),
+                        part("dim", right),
+                        part("title", " " * (17 - len(left + right)) + word),
+                    ]
+                )
+            rows.extend([[], [part("title", "  alet"), part("dim", "   /   Agent tool from Let")]])
+        else:
+            rows.append([part("title", "  >_ alet"), part("dim", "   /   Agent tool from Let")])
+        rows.extend([[part("dim", "  " + clip(str(b.project), max(10, width - 5)))], []])
         if not b.members:
             items = [
                 ("add", "+  Add agent", "CLI and model"),
@@ -148,7 +178,7 @@ class Panels(Chat):
             for cmd, title, subtitle in items:
                 rows.append(
                     Row(
-                        [part("user", f"  ┃  {title:<24}"), part("dim", subtitle)],
+                        [part("title", f"  {title:<24}"), part("dim", subtitle)],
                         partial(self.click_command, cmd),
                     )
                 )
@@ -157,7 +187,7 @@ class Panels(Chat):
             )
         else:
             rows.append([part("title", "  Send a task to the team or address an @agent.")])
-            if width < 72 or self.app.output.get_size().columns < 96:
+            if self.app.output.get_size().columns < 96:
                 rows += self.agent_rows(width)
             rows.append(
                 [
@@ -174,7 +204,7 @@ class Panels(Chat):
     def footer(self):
         mode = ("Summary", "Activity", "Commands")[self.level]
         return [
-            button("cyan", f"  F5 {mode} ▾  ", self.cycle),
+            button("accent", f"  F5 {mode} ▾  ", self.cycle),
             button("dim", " / Commands  ", self.palette),
             button("dim", " Presets  ", partial(self.click_command, "load")),
             button("dim", " F6 mouse  ", self.toggle_mouse),

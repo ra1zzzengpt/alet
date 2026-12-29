@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 152" width="864" height="304" role="img" aria-labelledby="title">
+  <title id="title">alet — Agent tool from Let</title>
+  <rect x="1" y="1" width="430" height="150" rx="28" fill="#101010" stroke="#383838" stroke-width="2"/>
+  <g transform="translate(13 12)">
+    <path fill="#fafafa" d="M11 103 54 22H76L33 103Z"/>
+    <path fill="#bdbdbd" d="M80 31 118 103H96L69 52Z"/>
+    <path fill="none" stroke="#fafafa" stroke-width="6" stroke-linecap="square" d="m54 81 9 9-9 9m15 0h11"/>
+  </g>
+  <!-- Custom lettering. No fonts or external resources required. -->
+  <g fill="#fafafa" fill-rule="evenodd">
+    <path d="M216 48H233V114H216V107Q208 116 194 116C174 116 161 101 161 81S175 46 194 46Q208 46 216 55ZM198 62A18 19 0 1 0 198 100A18 19 0 1 0 198 62Z"/>
+    <path d="M247 27H265V114H247Z"/>
+    <path d="M346 87H295C297 97 304 102 314 102Q326 102 332 94L344 102Q334 116 313 116C291 116 277 102 277 81 277 61 292 46 312 46 334 46 348 63 346 87ZM295 75H329C327 65 321 60 312 60S297 65 295 75Z"/>
+    <path d="M364 31H382V48H403V63H382V90Q382 99 391 99H403V114H386Q364 114 364 93V63H353V48H364Z"/>
+  </g>
+</svg>
