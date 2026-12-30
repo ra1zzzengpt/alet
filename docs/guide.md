@@ -46,7 +46,9 @@ Your requests start with **◆**. In Kitty, a monochrome logo next to each name 
 
 Click an activity or the current mode in the footer, or press `F5`, to switch views. Click the speaker header of a message to open its job menu. Use `/log N` to focus on one job and `/log` for the full conversation. Scroll up to pause following new messages. `Ctrl+End` returns to the latest message.
 
-The team sidebar scrolls independently. In terminals narrower than 96 columns, open **Team** (`F4`) for agent details. `F6` toggles mouse capture for copying text with your terminal. `F1` opens help, `F2` opens chat, `F3` shows jobs. `Ctrl+C` clears the input, not the running job. `Ctrl+D` or `/quit` disconnects the UI without stopping the project queue.
+Drag over text in the chat, sidebar or input and release the left mouse button to copy it. alet uses `wl-copy` on Wayland or `xclip`/`xsel` on X11. Otherwise it asks the terminal to copy via OSC 52. If your terminal blocks clipboard writes, press `F6` to use native terminal selection and `F6` again to restore clicks.
+
+The team sidebar scrolls independently. In terminals narrower than 96 columns, open **Team** (`F4`) for agent details. `F1` opens help, `F2` opens chat, `F3` shows jobs. `Ctrl+C` clears the input, not the running job. `Ctrl+D` or `/quit` disconnects the UI without stopping the project queue.
 
 ## Context meters
 

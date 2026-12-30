@@ -69,7 +69,7 @@ Use `/load dev` to reuse this team in a fresh session without copying its histor
 | Change detail level | Click an activity or the footer mode | `F5` · Summary → Activity → Commands |
 | Inspect context | Click an agent → Set context display limit | `F4`, `/context name auto` |
 | Read history | Scroll over either panel | `PgUp/Dn`, `Ctrl+Home/End` |
-| Select text in the terminal | Disable mouse capture | `F6` to toggle |
+| Copy text | Drag to select and release to copy | `F6` toggles native terminal selection |
 | Leave jobs running | Click **exit** | `Ctrl+D` or `/quit` |
 
 Chat and the team list show monochrome profile logos in Kitty and compact text badges in other terminals. Look for **◆** next to your requests and **Plan**, **Report** or **Review** next to replies. Summary hides redundant start lines once results arrive.

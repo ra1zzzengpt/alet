@@ -2,15 +2,15 @@
 
 import sqlite3
 import time
-from functools import lru_cache
+from functools import lru_cache, partial
 
 from prompt_toolkit import Application
 from prompt_toolkit.application import get_app_session
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import ConditionalContainer, HSplit, Layout, VSplit, Window
-from prompt_toolkit.layout.controls import FormattedTextControl, UIContent, UIControl
-from prompt_toolkit.mouse_events import MouseEventType
+from prompt_toolkit.layout.controls import FormattedTextControl
+from prompt_toolkit.mouse_events import MouseButton, MouseEventType
 from prompt_toolkit.output import ColorDepth
 from prompt_toolkit.styles import Style
 from prompt_toolkit.utils import get_cwidth
@@ -18,7 +18,8 @@ from prompt_toolkit.widgets import TextArea
 
 from .avatars import AVATAR_STYLES, kitty_logos
 from .chat import SPEAKER_STYLES, part
-from .clicks import Row, button, clicked
+from .clicks import Panel, Row, button, clicked
+from .clipboard import copy_text
 from .control import command, job_lines, number
 from .menus import Menus
 from .panels import Panels
@@ -54,9 +55,11 @@ STYLE = Style.from_dict(THEME)
 
 @lru_cache(maxsize=256)
 def wrap(text, width):
+    """Return (separator before line, displayed line) pairs for lossless copying."""
     lines = []
     for paragraph in text.split("\n"):
         start = 0
+        separator = "\n"
         while start < len(paragraph):
             end = start
             used = 0
@@ -69,37 +72,16 @@ def wrap(text, width):
                 break
             split = paragraph.rfind(" ", start, end + 1)
             if split > start:
-                lines.append(paragraph[start:split])
+                lines.append((separator, paragraph[start:split]))
+                separator = " "
                 start = split + 1
             else:
                 end = max(start + 1, end)
-                lines.append(paragraph[start:end])
+                lines.append((separator, paragraph[start:end]))
+                separator = ""
                 start = end
-        lines.append(paragraph[start:])
+        lines.append((separator, paragraph[start:]))
     return lines
-
-
-class Panel(UIControl):
-    def __init__(self, render, move):
-        self.render = render
-        self.move = move
-        self.rows = []
-
-    def mouse_handler(self, mouse_event):
-        if mouse_event.event_type == MouseEventType.SCROLL_UP:
-            self.move(-3)
-        elif mouse_event.event_type == MouseEventType.SCROLL_DOWN:
-            self.move(3)
-        elif clicked(mouse_event) and 0 <= mouse_event.position.y < len(self.rows):
-            action = getattr(self.rows[mouse_event.position.y], "action", None)
-            if action:
-                action()
-        else:
-            return NotImplemented
-
-    def create_content(self, width, height):
-        rows = self.rows = self.render(width, height) or [[]]
-        return UIContent(get_line=lambda i: rows[i], line_count=len(rows), show_cursor=False)
 
 
 class Console(Panels, Menus):
@@ -110,6 +92,7 @@ class Console(Panels, Menus):
         self.page, self.job, self.scroll = "log", None, 0
         self.height = 15
         self.mouse = True
+        self.pressed = None
         # First visible (event ID, wrapped line) and its pinned copy while reading.
         self.top = self.anchor = None
         self.notice = ""
@@ -132,7 +115,7 @@ class Console(Panels, Menus):
             VSplit(
                 [
                     Window(width=1, char="│", style="class:split"),
-                    Window(Panel(self.sidebar, self.move_side), width=35, style="class:side"),
+                    Window(Panel(self.sidebar, self.move_side, self.copy), width=35, style="class:side"),
                 ]
             ),
             filter=wide,
@@ -141,7 +124,7 @@ class Console(Panels, Menus):
             [
                 Window(FormattedTextControl(self.header), height=1, style="class:bar"),
                 Window(FormattedTextControl(self.tabs), height=1),
-                VSplit([Window(Panel(self.content, self.move)), side]),
+                VSplit([Window(Panel(self.content, self.move, self.copy)), side]),
                 Window(FormattedTextControl(self.status), height=1),
                 self.suggestions,
                 Window(height=1, char="─", style="class:split"),
@@ -170,6 +153,40 @@ class Console(Panels, Menus):
             mouse_support=Condition(lambda: self.mouse),
         )
 
+        # A release over another control must not click a button (e.g. Send).
+        for control in self.app.layout.find_all_controls():
+            control.mouse_handler = partial(self.route_mouse, control, control.mouse_handler)
+
+    def route_mouse(self, control, handle, mouse_event):
+        if mouse_event.event_type in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
+            self.cancel_drag()
+        elif mouse_event.button == MouseButton.LEFT:
+            if mouse_event.event_type == MouseEventType.MOUSE_DOWN:
+                self.cancel_drag()
+                self.pressed = control
+            elif self.pressed is not control:
+                if clicked(mouse_event):
+                    self.cancel_drag()
+                return NotImplemented
+            elif clicked(mouse_event):
+                self.pressed = None
+        result = handle(mouse_event)
+        if control is self.editor.control and clicked(mouse_event):
+            doc = self.editor.document
+            if doc.selection:
+                self.copy(doc.cut_selection()[1].text)
+        return result
+
+    def cancel_drag(self):
+        if isinstance(self.pressed, Panel):
+            self.pressed.start = None
+        self.pressed = None
+
+    def copy(self, text):
+        if text:
+            self.notice = copy_text(text, self.app.output)
+            self.notice_end = time.monotonic() + 2
+
     def _clear_notice(self, _):
         if self.editor.text:
             self.notice = ""
@@ -196,6 +213,7 @@ class Console(Panels, Menus):
         self.page_to("log", self.job)
 
     def toggle_mouse(self):
+        self.cancel_drag()
         self.mouse = not self.mouse
         self.notice = (
             "Mouse enabled" if self.mouse else "Terminal selection enabled · F6 to restore clicks"
@@ -213,7 +231,8 @@ class Console(Panels, Menus):
         w = max(1, width - 5)
 
         def add(text, color="", margin="  "):
-            rows.extend([[part(color, margin + line)] for line in wrap(text, w)])
+            for sep, line in wrap(text, w):
+                rows.append(Row([part(color, margin + line)], prefix=len(margin), separator=sep))
 
         if self.page == "team":
             rows = self.agent_rows(width, True)
@@ -294,6 +313,7 @@ class Console(Panels, Menus):
         ]
 
     def page_to(self, page, job=None):
+        self.cancel_drag()
         self.page, self.job, self.scroll = page, job, 0
         self.side_scroll = 0
         self.top = self.anchor = None

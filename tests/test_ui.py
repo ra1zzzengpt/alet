@@ -1,22 +1,27 @@
 import os
-from io import StringIO
 import tempfile
 import unittest
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 from prompt_toolkit.application import create_app_session
 from prompt_toolkit.data_structures import Point, Size
 from prompt_toolkit.formatted_text import fragment_list_width
-from prompt_toolkit.input import DummyInput
+from prompt_toolkit.input import DummyInput, create_pipe_input
 from prompt_toolkit.mouse_events import MouseButton, MouseEvent, MouseEventType
 from prompt_toolkit.output import DummyOutput
 from prompt_toolkit.output.vt100 import Vt100_Output
 
 from app import store
+from app.clipboard import copy_text
 from app.console import Console, Panel
 from app.context import Meter, bar, samples
 from app.control import command
+
+
+def mouse(kind, x, y):
+    return MouseEvent(Point(x, y), kind, MouseButton.LEFT, frozenset())
 
 
 class ContextAndMouse(unittest.TestCase):
@@ -108,6 +113,78 @@ class ContextAndMouse(unittest.TestCase):
                 login.assert_not_called()
             self.assertEqual(ui.editor.text, "draft")
 
+    def test_drag_copies_visible_text_only_on_release(self):
+        with create_app_session(input=DummyInput(), output=DummyOutput()):
+            ui = Console(self.b)
+            copied = []
+            panel = Panel(ui.content, ui.move, copied.append)
+            code = "  print('abcdefghijklmnop')\n  return 42"
+            self.b.emit(1, "freehand", f"Привет `мир`\n```py\n{code}\n```", "result")
+            panel.create_content(24, 20)
+            bottom = len(panel.rows) - 1
+            panel.mouse_handler(mouse(MouseEventType.MOUSE_DOWN, 99, bottom))
+            panel.mouse_handler(mouse(MouseEventType.MOUSE_MOVE, 7, 4))
+            self.b.emit(1, "freehand", "new message", "result")
+            content = panel.create_content(24, 20)
+            self.assertTrue(any("reverse" in style for style, _ in content.get_line(4)))
+            self.assertEqual(copied, [])
+            panel.mouse_handler(mouse(MouseEventType.MOUSE_UP, 7, 4))
+            self.assertEqual(copied, [code])
+            panel.create_content(24, 20)
+            panel.mouse_handler(mouse(MouseEventType.MOUSE_DOWN, 8, 2))
+            panel.mouse_handler(mouse(MouseEventType.MOUSE_UP, 14, 2))
+            self.assertEqual(copied[-1], "вет мир")
+
+    def test_drag_does_not_open_agent_menu(self):
+        with create_app_session(input=DummyInput(), output=DummyOutput()):
+            ui = Console(self.b)
+            ui.fill("draft")
+            main, side = [c for c in ui.app.layout.find_all_controls() if isinstance(c, Panel)]
+            side.create_content(35, 20)
+            main.create_content(60, 20)
+            with patch("app.console.copy_text", return_value="Copied") as copy:
+                side.mouse_handler(mouse(MouseEventType.MOUSE_DOWN, 4, 1))
+                side.mouse_handler(mouse(MouseEventType.MOUSE_UP, 11, 1))
+                copy.assert_called_once_with("freehand", ui.app.output)
+                self.assertIsNone(ui.menu)
+                main.mouse_handler(mouse(MouseEventType.MOUSE_DOWN, 1, 0))
+                side.mouse_handler(mouse(MouseEventType.MOUSE_UP, 4, 1))
+                self.assertIsNone(ui.menu)
+                self.assertIsNone(main.start)
+                side.mouse_handler(mouse(MouseEventType.MOUSE_DOWN, 4, 1))
+                side.mouse_handler(mouse(MouseEventType.MOUSE_UP, 4, 1))
+                self.assertEqual(ui.menu["agent"], "freehand")
+                copy.assert_called_once()
+
+    def test_editor_selection_copies_without_changing_draft(self):
+        output = DummyOutput()
+        y = output.get_size().rows - 2
+        with create_pipe_input() as inp, create_app_session(input=inp, output=output):
+            ui = Console(self.b)
+            ui.fill("hello world")
+            with patch("app.console.copy_text", return_value="Copied") as copy:
+                # Left press, drag, release in the editor, then Ctrl+D.
+                inp.send_text(f"\x1b[<0;5;{y}M\x1b[<32;10;{y}M\x1b[<0;10;{y}m\x04")
+                ui.app.run()
+                copy.assert_called_once_with("hello", output)
+                self.assertEqual(ui.editor.text, "hello world")
+
+    def test_clipboard_backends(self):
+        output = Vt100_Output(StringIO(), lambda: Size(30, 120))
+        with (
+            patch.dict(os.environ, WAYLAND_DISPLAY="wayland-0", DISPLAY=":0"),
+            patch("app.clipboard.subprocess.run") as run,
+        ):
+            run.side_effect = [FileNotFoundError(), None]
+            copy_text("привет", output)
+            self.assertEqual(run.call_args_list[0].args[0], ["wl-copy"])
+            self.assertEqual(run.call_args.args[0], ["xclip", "-selection", "clipboard"])
+            self.assertEqual(run.call_args.kwargs["input"], "привет".encode())
+            self.assertEqual(output.stdout.getvalue(), "")
+            run.side_effect = OSError()
+            copy_text("hello", output)
+            self.assertEqual(output.stdout.getvalue(), "\x1b]52;c;aGVsbG8=\x07")
+
     def test_speakers_keep_their_styles_and_symbols(self):
         command(self.b, "clone", "freehand 2")
         with create_app_session(input=DummyInput(), output=DummyOutput()):
@@ -154,17 +231,19 @@ class ContextAndMouse(unittest.TestCase):
 
     def test_kitty_avatars_are_two_cells_and_share_deepseek_logo(self):
         output = Vt100_Output(StringIO(), lambda: Size(30, 120), term="xterm-kitty")
-        with patch.dict(os.environ, TMUX="", NO_COLOR="", PROMPT_TOOLKIT_COLOR_DEPTH=""):
-            with create_app_session(input=DummyInput(), output=output):
-                ui = Console(self.b)
-                for source in self.b.cfg["agents"]:
-                    style, text = ui.avatar(source, source)
-                    self.assertTrue(style.startswith("logo-"))
-                    self.assertEqual(fragment_list_width([("", text)]), 2)
-                self.assertEqual(ui.avatar("dev", "deepseek-api"), ui.avatar("qa", "deepseek"))
-                ui.header()
-                output.flush()
-                self.assertEqual(output.stdout.getvalue().count("\x1b_G"), 7)
+        with (
+            patch.dict(os.environ, TMUX="", NO_COLOR="", PROMPT_TOOLKIT_COLOR_DEPTH=""),
+            create_app_session(input=DummyInput(), output=output),
+        ):
+            ui = Console(self.b)
+            for source in self.b.cfg["agents"]:
+                style, text = ui.avatar(source, source)
+                self.assertTrue(style.startswith("logo-"))
+                self.assertEqual(fragment_list_width([("", text)]), 2)
+            self.assertEqual(ui.avatar("dev", "deepseek-api"), ui.avatar("qa", "deepseek"))
+            ui.header()
+            output.flush()
+            self.assertEqual(output.stdout.getvalue().count("\x1b_G"), 7)
 
     def test_summary_retains_live_agents_and_history(self):
         b = self.b

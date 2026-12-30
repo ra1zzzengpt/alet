@@ -70,6 +70,7 @@ TEAM
   /config                 Show paths to project, configuration and data
 SHORTCUTS
   F1 Help   F2 Chat   F3 Jobs   F4 Team   F6 Toggle mouse
+  Drag to select text and release to copy it to the clipboard
   Wheel or PgUp/Dn to scroll   Ctrl+↑↓ by line   Ctrl+Home/End first/latest
   ↑ ↓ Input history   Esc Close   Ctrl+C Clear   Ctrl+D or /quit Disconnect"""
 

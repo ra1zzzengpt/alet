@@ -95,11 +95,13 @@ class Chat:
             line.append(part(style, fit(body.removeprefix("↳ "), space)))
             rows = [Row(line, self.cycle)]
             if kind == "tool" and self.level == 2 and e["detail"]:
-                for i, line in enumerate(wrap(e["detail"], max(1, width - 11))):
+                for i, (sep, line) in enumerate(wrap(e["detail"], max(1, width - 11))):
                     rows.append(
                         Row(
                             [part("split", "      │ "), part("code", ("$ " if i == 0 else "  ") + line)],
                             self.cycle,
+                            prefix=10,
+                            separator=sep,
                         )
                     )
             return rows
@@ -146,10 +148,10 @@ class Chat:
             heading = not code and paragraph.startswith(("# ", "## ", "### "))
             if heading:
                 paragraph = paragraph.lstrip("# ")
-            for line in wrap(paragraph, max(1, width - 10) if code else text_width):
+            for sep, line in wrap(paragraph, max(1, width - 10) if code else text_width):
                 rail = part(accent, "  │  ")
                 if code:
-                    rows.append([rail, part("split", "│ "), part("code", line)])
+                    fragments = [rail, part("split", "│ "), part("code", line)]
                 else:
                     style = (
                         "title"
@@ -160,6 +162,7 @@ class Chat:
                         if kind == "error"
                         else ""
                     )
-                    rows.append([rail, *self.inline(line, style)])
+                    fragments = [rail, *self.inline(line, style)]
+                rows.append(Row(fragments, prefix=7 if code else 5, separator=sep))
         rows[-1][0] = part(accent, "  ╰  ")
         return rows
