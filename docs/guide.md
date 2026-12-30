@@ -38,7 +38,7 @@ The model picker accepts partial searches and manual IDs. `default` uses the pro
 
 ## Reading the chat
 
-Your requests start with **◆**. Each agent has a symbol such as **●**, **▲** or **■** in both the chat and team list. Symbols stay assigned when someone leaves a session, and repeat after twelve speakers. Names and `@mentions` use the same shade of gray. A vertical rule connects the header to its message. Inverted labels flag errors without relying on color.
+Your requests start with **◆**. In Kitty, a monochrome logo next to each name identifies the agent’s profile. Other terminals show compact badges such as **FH** or **DS**. Clones and custom names keep the profile’s avatar. Custom profiles without a logo use a symbol such as **●** or **▲**. Names and `@mentions` use the same shade of gray. A vertical rule connects the header to its message. Inverted labels flag errors without relying on color.
 
 - **Summary** shows requests, active steps, reports, replies, notes, errors and completion messages. When a step finishes, its result replaces the start line in this view.
 - **Activity** also shows starts, public progress text and tool descriptions when the CLI provides them.

@@ -11,6 +11,9 @@ from .store import PHASES, STATES, clean, clip
 
 class Panels(Chat):
     def header(self):
+        # Upload once on entering the full-screen buffer (also after login).
+        if self.logos and self.app.renderer.last_rendered_screen is None:
+            self.app.output.write_raw(self.logos)
         b = self.b
         session = b.session
         running = b.one(
@@ -89,14 +92,15 @@ class Panels(Chat):
             if task:
                 seconds = max(0, int(time.time() - task["started"]))
                 state = f"{PHASES[task['phase']]} {seconds // 60}:{seconds % 60:02}"
-            mark = self.mark(name)
             if name == lead and not task and state == "ready":
                 state = "lead"
             color = self.speaker(name) if state in ("lead", "ready") or task else "dim"
             rows.append(
                 Row(
                     [
-                        part(color, f"  {mark} {clip(name, 13):<14}"),
+                        part("", " "),
+                        part(*self.avatar(name)),
+                        part(color, f" {clip(name, 13):<14}"),
                         part("focus" if task else "dim", state),
                     ],
                     action,

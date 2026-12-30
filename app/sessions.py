@@ -112,14 +112,17 @@ class Sessions:
             raise ValueError(f"{name}: {state} · /team, /add or /on")
 
     def speakers(self):
-        # Keep slots for removed agents so earlier messages never change color.
-        saved = self.setting(f"speakers_{self.sid}")
-        return json.loads(saved) if saved else list(self.members)
+        # Keep the source and style slot even after an agent leaves the team.
+        saved = json.loads(self.setting(f"speakers_{self.sid}", "{}"))
+        if isinstance(saved, list):  # Older sessions stored only the names.
+            saved = dict.fromkeys(saved, "")
+        saved.update({name: spec["source"] for name, spec in self.members.items()})
+        return saved
 
     def save_members(self, members, lead):
-        speakers = dict.fromkeys(self.speakers())
-        speakers.update(dict.fromkeys(members))
-        self.set(f"speakers_{self.sid}", json.dumps(list(speakers)))
+        speakers = self.speakers()
+        speakers.update({name: spec["source"] for name, spec in members.items()})
+        self.set(f"speakers_{self.sid}", json.dumps(speakers))
         for name, old in self.members.items():
             if any(old.get(key) != members.get(name, {}).get(key) for key in ("model", "source")):
                 self.db.execute("DELETE FROM context_samples WHERE sid=? AND agent=?", (self.sid, name))

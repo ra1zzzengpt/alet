@@ -3,13 +3,15 @@
 import re
 from functools import partial
 
+from prompt_toolkit.formatted_text import fragment_list_width
 from prompt_toolkit.utils import get_cwidth
 
+from .avatars import BADGES, PLACEHOLDER
 from .clicks import Row
 from .control import stamp
 from .store import clip
 
-# Identify speakers by shape as well as tone, even on low-color terminals.
+# Custom profiles without a logo keep their original speaker symbols.
 MARKS = ("●", "▲", "■", "◇", "✦", "◎", "▶", "◈", "○", "△", "□", "▽")
 TONES = ("#fafafa", "#b6b6b6", "#dedede", "#c8c8c8")
 SPEAKER_STYLES = {f"actor{i}": f"{TONES[i % len(TONES)]} bold" for i in range(len(MARKS))}
@@ -35,12 +37,22 @@ def fit(text, width):
 class Chat:
     def sync_speakers(self):
         names = self.b.speakers()
+        self.speaker_sources = names
         self.speaker_styles = {name: f"actor{i % len(MARKS)}" for i, name in enumerate(names)}
-
         self.speaker_marks = {name: MARKS[i % len(MARKS)] for i, name in enumerate(names)}
 
     def mark(self, name):
         return self.speaker_marks.get(name, "·")
+
+    def avatar(self, name, source=None):
+        key = (source or self.speaker_sources.get(name, "")).rstrip("0123456789")
+        if key == "deepseek-api":
+            key = "deepseek"
+        if key not in BADGES:
+            return self.speaker(name), self.mark(name) + " "
+        if self.logos:
+            return "logo-" + key, PLACEHOLDER
+        return "badge", BADGES[key]
 
     def speaker(self, name):
         return self.speaker_styles.get(name, "title")
@@ -73,15 +85,15 @@ class Chat:
             return [Row([part("dim", f"  {mark}  " + fit(summary, width - 6))], action)]
         if kind in ("start", "tool", "progress"):
             mark = {"start": "▸", "tool": "↳", "progress": "·"}[kind]
-            label = f"    {self.mark(name)} {clip(name, 18)}  {mark} "
-            style = "activity" if kind == "start" else "dim"
-            text = body.removeprefix("↳ ")
-            rows = [
-                Row(
-                    [part(accent, label), part(style, fit(text, max(1, width - get_cwidth(label) - 2)))],
-                    self.cycle,
-                )
+            line = [
+                part("", "   "),
+                part(*self.avatar(name)),
+                part(accent, f" {clip(name, 18)}  {mark} "),
             ]
+            style = "activity" if kind == "start" else "dim"
+            space = max(1, width - fragment_list_width(line) - 2)
+            line.append(part(style, fit(body.removeprefix("↳ "), space)))
+            rows = [Row(line, self.cycle)]
             if kind == "tool" and self.level == 2 and e["detail"]:
                 for i, line in enumerate(wrap(e["detail"], max(1, width - 11))):
                     rows.append(
@@ -106,13 +118,14 @@ class Chat:
             body = body.removeprefix("Plan:\n")
         else:
             label = {"work": "Report", "review": "Review", "direct": "Reply"}.get(phase, "Reply")
-        mark = "◆" if owner else self.mark(name)
-        heading = f"  {mark} {clip(name, 24)}"
-        meta = f"#{job}   " if job else ""
-        meta += stamp(e["ts"])
-        label = "   " + label
-        gap = width - get_cwidth(heading + label + meta) - 2
-        header = [part(accent, heading), part("alert" if kind == "error" else "dim", label)]
+        header = [
+            part("", " "),
+            part(accent, " ◆") if owner else part(*self.avatar(name)),
+            part(accent, f" {clip(name, 24)}"),
+            part("alert" if kind == "error" else "dim", "   " + label),
+        ]
+        meta = (f"#{job}   " if job else "") + stamp(e["ts"])
+        gap = width - fragment_list_width(header) - get_cwidth(meta) - 2
         if gap >= 2:
             header.append(part("muted", " " * gap + meta))
         rows = [[], Row(header, action)]

@@ -1,14 +1,17 @@
 import os
+from io import StringIO
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from prompt_toolkit.application import create_app_session
-from prompt_toolkit.data_structures import Point
+from prompt_toolkit.data_structures import Point, Size
+from prompt_toolkit.formatted_text import fragment_list_width
 from prompt_toolkit.input import DummyInput
 from prompt_toolkit.mouse_events import MouseButton, MouseEvent, MouseEventType
 from prompt_toolkit.output import DummyOutput
+from prompt_toolkit.output.vt100 import Vt100_Output
 
 from app import store
 from app.console import Console, Panel
@@ -127,6 +130,41 @@ class ContextAndMouse(unittest.TestCase):
                 "class:" + ui.speaker("freehand2"),
                 [s for row in members for s, t in row if "freehand2" in t],
             )
+
+    def test_profile_badges_follow_aliases_clones_and_old_sessions(self):
+        command(self.b, "add", "deepseek-api default dev")
+        self.b.set(f"speakers_{self.b.sid}", '["freehand", "dev"]')
+        command(self.b, "clone", "dev")
+        self.b.emit(1, "dev", "Working", "start")
+        self.b.emit(1, "dev", "Done", "result")
+        with create_app_session(input=DummyInput(), output=DummyOutput()):
+            ui = Console(self.b)
+            self.assertEqual(ui.avatar("dev"), ("badge", "DS"))
+            self.assertEqual(ui.avatar("dev2"), ui.avatar("dev"))
+            self.assertNotEqual(ui.avatar("freehand"), ui.avatar("dev"))
+            self.assertIn(("class:badge", "DS"), ui.agent_rows(35)[4])
+            ui.fill("@dev2")
+            self.assertTrue(any(f[:2] == ("class:badge", "DS") for f in ui.menu_text()))
+            ui.pick(0)
+            self.assertEqual(ui.editor.text, "@dev2 ")
+            command(self.b, "remove", "dev")
+            ui.level = 1
+            rows = ui.content(60, 20)
+            self.assertEqual(sum(("class:badge", "DS") in row for row in rows), 2)
+
+    def test_kitty_avatars_are_two_cells_and_share_deepseek_logo(self):
+        output = Vt100_Output(StringIO(), lambda: Size(30, 120), term="xterm-kitty")
+        with patch.dict(os.environ, TMUX="", NO_COLOR="", PROMPT_TOOLKIT_COLOR_DEPTH=""):
+            with create_app_session(input=DummyInput(), output=output):
+                ui = Console(self.b)
+                for source in self.b.cfg["agents"]:
+                    style, text = ui.avatar(source, source)
+                    self.assertTrue(style.startswith("logo-"))
+                    self.assertEqual(fragment_list_width([("", text)]), 2)
+                self.assertEqual(ui.avatar("dev", "deepseek-api"), ui.avatar("qa", "deepseek"))
+                ui.header()
+                output.flush()
+                self.assertEqual(output.stdout.getvalue().count("\x1b_G"), 7)
 
     def test_summary_retains_live_agents_and_history(self):
         b = self.b

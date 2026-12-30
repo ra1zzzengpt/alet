@@ -72,7 +72,7 @@ Use `/load dev` to reuse this team in a fresh session without copying its histor
 | Select text in the terminal | Disable mouse capture | `F6` to toggle |
 | Leave jobs running | Click **exit** | `Ctrl+D` or `/quit` |
 
-The monochrome interface uses a consistent symbol for each agent in chat and in the team list. Look for **◆** next to your requests and **Plan**, **Report** or **Review** next to replies. Summary hides redundant start lines once results arrive.
+Chat and the team list show monochrome profile logos in Kitty and compact text badges in other terminals. Look for **◆** next to your requests and **Plan**, **Report** or **Review** next to replies. Summary hides redundant start lines once results arrive.
 
 The context meter compares the last known input size with the model's context window. `ctx` means current run, `last` means previous run, `≈` marks a prompt-only estimate, and `?` means the limit is unknown. [How context is measured →](docs/guide.md#context-meters)
 

@@ -5,15 +5,18 @@ import time
 from functools import lru_cache
 
 from prompt_toolkit import Application
+from prompt_toolkit.application import get_app_session
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import ConditionalContainer, HSplit, Layout, VSplit, Window
 from prompt_toolkit.layout.controls import FormattedTextControl, UIContent, UIControl
 from prompt_toolkit.mouse_events import MouseEventType
+from prompt_toolkit.output import ColorDepth
 from prompt_toolkit.styles import Style
 from prompt_toolkit.utils import get_cwidth
 from prompt_toolkit.widgets import TextArea
 
+from .avatars import AVATAR_STYLES, kitty_logos
 from .chat import SPEAKER_STYLES, part
 from .clicks import Row, button, clicked
 from .control import command, job_lines, number
@@ -23,6 +26,7 @@ from .store import clip
 
 # Use only the neutral ramp, including selected rows, warnings and inline code.
 THEME = {
+    **AVATAR_STYLES,
     **SPEAKER_STYLES,
     "": "bg:#101010 #e0e0e0",
     "request": "#fafafa bold",
@@ -101,6 +105,7 @@ class Panel(UIControl):
 class Console(Panels, Menus):
     def __init__(self, board):
         self.b = board
+        self.logos = kitty_logos(get_app_session().output)
         self.sync_speakers()
         self.page, self.job, self.scroll = "log", None, 0
         self.height = 15
@@ -158,6 +163,7 @@ class Console(Panels, Menus):
         self.app = Application(
             layout=Layout(layout, focused_element=self.editor),
             full_screen=True,
+            color_depth=ColorDepth.TRUE_COLOR if self.logos else None,
             style=STYLE,
             key_bindings=self.kb,
             refresh_interval=0.5,

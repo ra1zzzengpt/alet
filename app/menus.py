@@ -9,6 +9,7 @@ from prompt_toolkit.filters import Condition
 from prompt_toolkit.layout import Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 
+from .chat import part
 from .clicks import button
 from .control import COMMANDS
 from .profiles import catalog, login, login_args
@@ -168,22 +169,32 @@ class Menus:
         if self.menu and self.menu.get("loading"):
             title += "  ·  loading models…"
         count = f"{idx + 1}/{len(opts)}" if opts else "—"
-        rows = [
-            button("focus", "  ×  ", self.cancel_menu),
-            ("class:accent", f"{title}   "),
-            ("class:dim", f"{count}   ↑↓  Enter  Esc"),
-        ]
+        rows = [button("focus", "  ×  ", self.cancel_menu)]
+        if self.menu and self.menu["kind"] == "agent_actions":
+            rows.append(part(*self.avatar(self.menu["agent"])))
+            title = " " + title
+        rows.extend([("class:accent", f"{title}   "), ("class:dim", f"{count}   ↑↓  Enter  Esc")])
         if not opts:
             rows.append(("class:focus", "\n    No matches"))
         col = min(max(15, max((len(k) + 2 for k, _ in opts[start : start + n]), default=0)), 56)
+        avatars = self.menu.get("avatars") if self.menu else None
+        if not self.menu and self.editor.text.startswith("@"):
+            avatars = "agents"
         for i, (k, v) in enumerate(opts[start : start + n], start):
             chosen = i == idx
             pick = lambda i=i: self.pick(i)
             width = self.app.output.get_size().columns
-            label = ("  › " if chosen else "    ") + f"{clip(k, col - 1):<{col}}"
+            rows.append(("", "\n"))
+            prefix = "  › " if chosen else "    "
+            if avatars:
+                icon = self.avatar(k.removeprefix("@"), k if avatars == "sources" else None)
+                rows.append(button("title", prefix, pick, self.select))
+                rows.append(button(*icon, pick, self.select))
+                width -= len(prefix) + 2  # two terminal cells, not two code points
+                prefix = " "
+            label = prefix + f"{clip(k, col - 1):<{col}}"
             rows.extend(
                 [
-                    ("", "\n"),
                     button("chosen" if chosen else "title", label, pick, self.select),
                     button(
                         "chosen" if chosen else "dim",
@@ -284,13 +295,15 @@ class Menus:
                     "models": "Models · choose a CLI",
                 }[cmd],
                 choices,
+                avatars="sources",
             )
             return True
         if cmd in ("context", "model", "remove", "lead", "off", "on", "role", "clone") and not arg:
             agents = self.b.agents
             if not agents:
                 raise ValueError("Your team is empty · /add")
-            self.show(cmd, COMMANDS[cmd], [(k, v["model"] or v["source"]) for k, v in agents.items()])
+            choices = [(k, v["model"] or v["source"]) for k, v in agents.items()]
+            self.show(cmd, COMMANDS[cmd], choices, avatars="agents")
             return True
         if cmd == "context" and len(arg.split()) == 1:
             self.show(
