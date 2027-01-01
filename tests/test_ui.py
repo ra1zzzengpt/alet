@@ -1,4 +1,6 @@
+import json
 import os
+import subprocess
 import tempfile
 import unittest
 from io import StringIO
@@ -14,7 +16,7 @@ from prompt_toolkit.output import DummyOutput
 from prompt_toolkit.output.vt100 import Vt100_Output
 
 from app import store
-from app.clipboard import copy_text
+from app.clipboard import copy_text, paste_image
 from app.console import Console, Panel
 from app.context import Meter, bar, samples
 from app.control import command
@@ -184,6 +186,67 @@ class ContextAndMouse(unittest.TestCase):
             run.side_effect = OSError()
             copy_text("hello", output)
             self.assertEqual(output.stdout.getvalue(), "\x1b]52;c;aGVsbG8=\x07")
+
+    def test_image_clipboard(self):
+        def output(data):
+            return subprocess.CompletedProcess([], 0, stdout=data)
+
+        png = (store.ROOT / "docs/brand/alet-mark.png").read_bytes()
+        with (
+            patch.dict(os.environ, WAYLAND_DISPLAY="wayland-0", DISPLAY=":0"),
+            patch("app.clipboard.subprocess.run") as run,
+        ):
+            run.side_effect = [output(b"text/plain\nimage/png\n"), output(png)]
+            self.assertEqual(paste_image(), ("png", png))
+            self.assertEqual(run.call_args.args[0], ["wl-paste", "--no-newline", "--type", "image/png"])
+            run.side_effect = [FileNotFoundError(), output(b"image/png\n"), output(png)]
+            self.assertEqual(paste_image(), ("png", png))
+            self.assertEqual(run.call_args.args[0][0], "xclip")
+            run.side_effect = [output(b"text/plain\n")]
+            with self.assertRaisesRegex(ValueError, "No PNG"):
+                paste_image()
+            run.side_effect = [output(b"image/png"), output(b"not a PNG")]
+            with self.assertRaisesRegex(ValueError, "Invalid image"):
+                paste_image()
+            run.side_effect = [output(b"image/png"), output(png)]
+            with patch("app.clipboard.MAX_IMAGE_BYTES", 10), self.assertRaisesRegex(ValueError, "20 MB"):
+                paste_image()
+
+    def test_paste_image_keys_and_text(self):
+        with (
+            create_pipe_input() as inp,
+            create_app_session(input=inp, output=DummyOutput()),
+            patch("app.console.paste_image", side_effect=[("png", b"first"), ("jpg", b"second")]),
+        ):
+            ui = Console(self.b)
+            # Ctrl+V, F7, F8, bracketed text paste, Enter, Ctrl+D.
+            inp.send_text("@freehand \x16\x1b[18~\x1b[19~\x1b[200~check this\x1b[201~\r\x04")
+            ui.app.run()
+            self.assertEqual(ui.images, [])
+            job = self.b.job(1)
+            self.assertEqual(job["title"], "check this")
+            (name,) = json.loads(job["images"])
+            self.assertEqual((self.b.dir / "images" / name).read_bytes(), b"first")
+            self.assertIn("[Image 1]", self.b.events(1)[0]["body"])
+
+    def test_image_draft_lifetime(self):
+        with (
+            create_app_session(input=DummyInput(), output=DummyOutput()),
+            patch("app.console.paste_image", return_value=("png", b"picture")),
+        ):
+            ui = Console(self.b)
+            ui.attach_image()
+            ui.fill("@missing check")
+            ui.editor.buffer.validate_and_handle()
+            self.assertEqual(len(ui.images), 1)
+            self.assertFalse(list((self.b.dir / "images").glob("*")))
+            ui.fill("")
+            ui.editor.buffer.validate_and_handle()
+            self.assertEqual(ui.images, [])
+            self.assertEqual(len(json.loads(self.b.job(1)["images"])), 1)
+            ui.attach_image()
+            ui.click_command("new")
+            self.assertEqual(ui.images, [])
 
     def test_speakers_keep_their_styles_and_symbols(self):
         command(self.b, "clone", "freehand 2")

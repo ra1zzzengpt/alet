@@ -70,6 +70,7 @@ TEAM
   /config                 Show paths to project, configuration and data
 SHORTCUTS
   F1 Help   F2 Chat   F3 Jobs   F4 Team   F6 Toggle mouse
+  Ctrl+V or F7 Paste image   F8 Remove last image
   Drag to select text and release to copy it to the clipboard
   Wheel or PgUp/Dn to scroll   Ctrl+↑↓ by line   Ctrl+Home/End first/latest
   ↑ ↓ Input history   Esc Close   Ctrl+C Clear   Ctrl+D or /quit Disconnect"""
@@ -110,17 +111,17 @@ def number(arg):
     return int(arg)
 
 
-def command(board, cmd, arg=""):
+def command(board, cmd, arg="", *, images=()):
     arg = arg.strip()
     name = arg.lstrip("@")
     if cmd == "send":
         if arg.startswith("@"):
             parts = arg.split(maxsplit=1)
-            if len(parts) != 2:
+            if len(parts) != 2 and not images:
                 raise ValueError("Usage: @name task")
-            job = board.submit(parts[1], parts[0][1:])
+            job = board.submit(parts[1] if len(parts) == 2 else "", parts[0][1:], images)
         else:
-            job = board.submit(arg)
+            job = board.submit(arg, images=images)
         return f"#{job} queued" + (" · paused · /resume to start" if board.paused else "")
     if cmd in ("cancel", "retry", "accept", "note"):
         n, _, text = arg.partition(" ")

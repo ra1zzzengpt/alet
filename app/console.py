@@ -19,7 +19,7 @@ from prompt_toolkit.widgets import TextArea
 from .avatars import AVATAR_STYLES, kitty_logos
 from .chat import SPEAKER_STYLES, part
 from .clicks import Panel, Row, button, clicked
-from .clipboard import copy_text
+from .clipboard import copy_text, paste_image
 from .control import command, job_lines, number
 from .menus import Menus
 from .panels import Panels
@@ -98,12 +98,13 @@ class Console(Panels, Menus):
         self.notice = ""
         self.notice_end = 0
         self.kb = KeyBindings()
+        self.images = []
         self.editor = TextArea(
             multiline=False,
             height=1,
             wrap_lines=False,
             style="class:input",
-            prompt=[part("accent", "  ❯ ")],
+            prompt=self.input_prompt,
             accept_handler=self.submit,
         )
         self.editor.buffer.on_text_changed += self._clear_notice
@@ -186,6 +187,25 @@ class Console(Panels, Menus):
         if text:
             self.notice = copy_text(text, self.app.output)
             self.notice_end = time.monotonic() + 2
+
+    def input_prompt(self):
+        prefix = [part("accent", "  ❯ ")]
+        if self.images and not self.menu:
+            count = len(self.images)
+            prefix.append(part("focus", f"[{count} image{'s' if count > 1 else ''}] "))
+        return prefix
+
+    def attach_image(self):
+        try:
+            if self.menu or self.editor.text.lstrip().startswith("/"):
+                raise ValueError("Paste images in a task, not a command or menu")
+            if len(self.images) >= 8:
+                raise ValueError("Up to 8 images per task")
+            self.images.append(paste_image())
+            self.notice = "Image attached · F8 to remove last image"
+        except ValueError as exc:
+            self.notice = str(exc)
+        self.notice_end = time.monotonic() + 4
 
     def _clear_notice(self, _):
         if self.editor.text:
@@ -296,6 +316,8 @@ class Console(Panels, Menus):
             return [part("focus", "  " + self.notice)]
         if self.menu:
             return [part("dim", "  Type to filter · Enter to select · Esc to close")]
+        if self.images:
+            return [part("focus", f"  Images: {len(self.images)}/8 · Ctrl+V add · F8 remove last")]
         if self.b.stalled():
             return [part("alert", "  Worker not responding · check processes, then /resume")]
         if self.anchor is not None:
@@ -306,7 +328,7 @@ class Console(Panels, Menus):
             part("split", "  ── "),
             part(
                 "dim",
-                "Type a task, @agent or / for commands"
+                "Type a task, @agent or / for commands · Ctrl+V paste image"
                 if self.b.lead
                 else "/add  connect an agent    /sessions  open a conversation",
             ),
@@ -321,7 +343,7 @@ class Console(Panels, Menus):
 
     def submit(self, buffer):
         text = buffer.text.strip()
-        if not text and not self.menu:
+        if not text and not self.menu and not self.images:
             return False
         cmd, arg = "send", text
         if text.startswith("/"):
@@ -347,7 +369,10 @@ class Console(Panels, Menus):
                     self.b.job(n)
                 self.page_to("log" if cmd == "log" else "jobs", n)
             else:
-                msg = command(self.b, cmd, arg)
+                sid = self.b.sid
+                msg = command(self.b, cmd, arg, images=self.images if cmd == "send" else ())
+                if cmd == "send" or self.b.sid != sid:
+                    self.images.clear()
                 self.page_to("log")
                 self.notice = msg
         except (ValueError, OSError, sqlite3.Error) as exc:
@@ -387,9 +412,19 @@ class Console(Panels, Menus):
         self.kb.add("f5")(lambda e: self.cycle())
         self.kb.add("f6")(lambda e: self.toggle_mouse())
 
+        self.kb.add("c-v")(lambda e: self.attach_image())
+        self.kb.add("f7")(lambda e: self.attach_image())
+
+        @self.kb.add("f8")
+        def remove_image(e):
+            if self.images:
+                self.images.pop()
+                self.notice = ""
+
         @self.kb.add("c-c")
         def clear(e):
             self.menu = self.draft = None
+            self.images.clear()
             self.editor.buffer.reset()
             self.notice = ""
 

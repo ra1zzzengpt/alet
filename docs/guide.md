@@ -48,6 +48,10 @@ Click an activity or the current mode in the footer, or press `F5`, to switch vi
 
 Drag over text in the chat, sidebar or input and release the left mouse button to copy it. alet uses `wl-copy` on Wayland or `xclip`/`xsel` on X11. Otherwise it asks the terminal to copy via OSC 52. If your terminal blocks clipboard writes, press `F6` to use native terminal selection and `F6` again to restore clicks.
 
+Copy an image or screenshot and press `Ctrl+V` (or `F7` if your terminal intercepts it) in the task input. This requires `wl-paste` from `wl-clipboard` on Wayland or `xclip` on X11. Attach up to 8 images per task (PNG, JPEG, WebP or GIF, 20 MB each). `F8` removes the last one and `Ctrl+C` clears the draft. Press `Enter` to send with a prompt or without text to request a description.
+
+Sent images stay in the project's private data directory under `var/` for retries. Each agent working on the job can receive them. Codex and OpenCode get native file attachments; other agents get local file paths and need permission to read them. Use a model that supports images.
+
 The team sidebar scrolls independently. In terminals narrower than 96 columns, open **Team** (`F4`) for agent details. `F1` opens help, `F2` opens chat, `F3` shows jobs. `Ctrl+C` clears the input, not the running job. `Ctrl+D` or `/quit` disconnects the UI without stopping the project queue.
 
 ## Context meters

@@ -67,6 +67,42 @@ class Sessions(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             command(b, "model", "codex --bad-flag")
 
+    async def test_worker_attaches_only_current_job_images(self):
+        b = self.board
+        flags = {"codex": "--image", "opencode": "--file"}
+        for source in flags:
+            command(b, "add", source + " custom")
+        for source, flag in flags.items():
+            n = b.submit("check", source, [("png", b"one"), ("jpg", b"two")])
+            paths = [str(b.dir / "images" / name) for name in json.loads(b.job(n)["images"])]
+            step = b.one("SELECT * FROM steps WHERE job=?", n)
+            with patch("app.worker.asyncio.create_subprocess_exec", side_effect=OSError) as launch:
+                with self.assertRaises(OSError):
+                    await worker.execute(b, step)
+                args = launch.call_args.args
+                self.assertEqual(args[2:6], (flag, paths[0], flag, paths[1]))
+                self.assertEqual(args.count(flag), 2)
+                self.assertIn("custom", args)
+            Path(paths[0]).unlink()
+            with self.assertRaisesRegex(ValueError, "Missing attached image"):
+                await worker.execute(b, step)
+
+    async def test_image_path_via_stdin_after_reopen(self):
+        b = self.board
+        command(b, "add", "freehand")
+        n = b.submit("check", images=[("png", b"picture")])
+        reopened = self.open()
+        reopened.cfg["agents"]["freehand"] = {
+            "cmd": [sys.executable, "-c", "import sys; print(sys.stdin.read())"]
+        }
+        step = reopened.one("SELECT * FROM steps WHERE job=?", n)
+        text = await worker.execute(reopened, step)
+        (name,) = json.loads(reopened.job(n)["images"])
+        path = reopened.dir / "images" / name
+        self.assertIn(f'"{path}"', text)
+        self.assertEqual(path.read_bytes(), b"picture")
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+
     async def test_dispatcher_respects_owner(self):
         b = self.board
         b.cfg["agents"]["fake"] = {

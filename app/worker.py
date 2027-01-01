@@ -2,6 +2,7 @@
 
 import asyncio
 import fcntl
+import json
 import os
 import signal
 import time
@@ -36,8 +37,21 @@ async def execute(board, step):
     # Keep argv below Linux's single-argument limit even with large UTF-8 reports.
     if len(text.encode()) > 120000:
         text = text[:10000] + "\n…\n" + text[-19000:]
+    images = [board.dir / "images" / name for name in json.loads(board.job(num)["images"])]
+    args = spec["cmd"].copy()
+    if images:
+        for path in images:
+            if not path.is_file():
+                raise ValueError(f"Missing attached image: {path.name}")
+        flag = {"codex": "--image", "opencode": "--file"}.get(spec.get("format"))
+        if flag:
+            args[2:2] = [arg for path in images for arg in (flag, str(path))]
+        else:
+            text += "\n\nOwner's attached images (open read-only):\n" + "\n".join(
+                f'"{path}"' for path in images
+            )
     output.meter = Meter(board, step, spec, text)
-    cmd = [s.replace("{prompt}", text) for s in spec["cmd"]]
+    cmd = [s.replace("{prompt}", text) for s in args]
     via_stdin = not any("{prompt}" in s for s in spec["cmd"])
     env = os.environ.copy()
     env.pop("FREEHAND_SESSION", None)

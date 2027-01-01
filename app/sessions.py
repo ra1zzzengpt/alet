@@ -17,6 +17,7 @@ class Sessions:
             )
             for table, field, kind in [
                 ("jobs", "sid", "INTEGER NOT NULL DEFAULT 1"),
+                ("jobs", "images", "TEXT NOT NULL DEFAULT '[]'"),
                 ("events", "sid", "INTEGER NOT NULL DEFAULT 1"),
                 ("events", "detail", "TEXT NOT NULL DEFAULT ''"),
                 ("events", "phase", "TEXT NOT NULL DEFAULT ''"),

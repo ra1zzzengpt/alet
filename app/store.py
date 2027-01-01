@@ -7,6 +7,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from contextlib import contextmanager
@@ -86,6 +87,24 @@ def config(demo=False):
     if cfg["lead"] not in cfg["agents"]:
         raise ValueError("The lead in agents.toml does not exist")
     return cfg
+
+
+@contextmanager
+def saved_images(directory, images):
+    """Keep the files for queued jobs and retries, but not for rejected submissions."""
+    paths = []
+    try:
+        if images:
+            directory.mkdir(mode=0o700, exist_ok=True)
+        for extension, data in images:
+            with tempfile.NamedTemporaryFile(dir=directory, suffix="." + extension, delete=False) as f:
+                paths.append(Path(f.name))
+                f.write(data)
+        yield [path.name for path in paths]
+    except BaseException:
+        for path in paths:
+            path.unlink(missing_ok=True)
+        raise
 
 
 class Board(Sessions):
@@ -199,19 +218,24 @@ class Board(Sessions):
             ),
         )
 
-    def submit(self, text, target=None):
+    def submit(self, text, target=None, images=()):
+        if images and not text.strip():
+            text = "Describe the attached images."
         if not text.strip() or len(text) > 16000:
             raise ValueError("A task must contain 1 to 16,000 characters")
-        with self.tx():
+        with saved_images(self.dir / "images", images) as names, self.tx():
             name = target or self.lead
             self.require(name)
             job = self.db.execute(
-                "INSERT INTO jobs(title,state,lead,created,sid) VALUES(?,'queued',?,?,?)",
-                (text, name, time.time(), self.sid),
+                "INSERT INTO jobs(title,state,lead,created,sid,images) VALUES(?,'queued',?,?,?,?)",
+                (text, name, time.time(), self.sid, json.dumps(names)),
             ).lastrowid
             direct = target is not None or list(self.roster().values()).count("ready") == 1
             self.add_step(job, name, "direct" if direct else "plan", 0, text)
-            self.emit(job, "You", ("@" + target + " " if target else "") + text, "request")
+            request = ("@" + target + " " if target else "") + text
+            if names:
+                request += "\n" + " ".join(f"[Image {i}]" for i in range(1, len(names) + 1))
+            self.emit(job, "You", request, "request")
         self.wake()
         return job
 
